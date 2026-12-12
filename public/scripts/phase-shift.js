@@ -64,9 +64,9 @@ function origin(){
 function advance(now,s){
   const t=clamp((now-s.start)/s.duration);
   // Complete the sweep before the fade, so distant corners receive the same event.
-  const u=clamp(t/.84),eased=u*u*(3-2*u);
+  const u=clamp(t/.8),eased=u*u*(3-2*u);
   s.progress=s.from+(s.to-s.from)*eased;
-  const attack=clamp(t/.12),decay=1-clamp((t-.68)/.32);
+  const attack=clamp(t/.09),decay=1-clamp((t-.76)/.24);
   s.energy=clamp((s.initialEnergy+(1-s.initialEnergy)*attack)*decay);
   s.elapsed=s.timeOffset+Math.max(0,now-s.start)/1000;
   s.aspect=width/height;
@@ -118,8 +118,8 @@ function draw(s){
     // Dark steel-blue streaks remain visible against light backgrounds.
     for(const p of particles){
       const d=p.depth,t=s.elapsed;
-      const x=wrap(p.x-t*(.28+.36*d))*width;
-      const y=wrap(p.y+t*(.045+.12*d)+Math.sin(t*3+p.angle)*.012)*height;
+      const x=wrap(p.x-t*(.42+.48*d))*width;
+      const y=wrap(p.y+t*(.065+.16*d)+Math.sin(t*3+p.angle)*.012)*height;
       const dist=Math.hypot(x-cx,y-cy);
       const edge=Math.exp(-Math.abs(dist-r)/Math.max(50,height*.16));
       const opacity=s.energy*(.32+.24*d+.18*edge);
@@ -137,14 +137,14 @@ function draw(s){
     // Small gold sparks and short curved trails, instead of dense red flame/fog.
     for(const p of particles){
       const d=p.depth,t=s.elapsed;
-      const a=p.angle+t*(.35+.3*d);
+      const a=p.angle+t*(.55+.45*d);
       const baseDist=Math.hypot((p.x-.5)*width,(p.y-.5)*height);
       const spread=Math.max(4,r+(p.x-.5)*Math.min(height*.52,r*.6));
       const xr=cx+Math.cos(a)*spread,yr=cy+Math.sin(a)*spread;
       // A handful of free embers remain distributed away from the radial front.
       const free=p.variant===0;
-      const x=free?wrap(p.x+t*.10*d)*width:xr;
-      const y=free?wrap(p.y-t*.18*d)*height:yr;
+      const x=free?wrap(p.x+t*.16*d)*width:xr;
+      const y=free?wrap(p.y-t*.27*d)*height:yr;
       if(x<-24||x>width+24||y<-24||y>height+24)continue;
       const length=3+d*12+Math.min(4,baseDist/150);
       ctx.globalAlpha=s.energy*(.25+.45*d);
@@ -177,8 +177,8 @@ function start(target){
   if(reverse)advance(now,previous);
   const from=reverse?previous.progress:0,to=reverse?(previous.to===1?0:1):1;
   const center=reverse?previous.center:origin(),insideDark=reverse?previous.insideDark:!cold;
-  const duration=mobile.matches?1000:1200;
-  const effectiveDuration=reverse?Math.max(260,duration*Math.abs(to-from)):duration;
+  const duration=mobile.matches?550:700;
+  const effectiveDuration=reverse?Math.max(160,duration*Math.abs(to-from)):duration;
   const initialEnergy=reverse?previous.energy:0,timeOffset=reverse?previous.elapsed:0;
   finish();
   if(!reverse)seedParticles();

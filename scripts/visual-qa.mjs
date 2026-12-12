@@ -61,6 +61,56 @@ function fail(message) {
   failures.push(message);
 }
 
+async function checkLightweightPhase(browser) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const phasePage = await browser.newPage({ viewport, serviceWorkers: 'block' });
+    try {
+      await phasePage.emulateMedia({ reducedMotion: 'no-preference' });
+      await phasePage.goto(base + '/', { waitUntil: 'load' });
+      await waitForSettledPage(phasePage);
+      await phasePage.evaluate(() => window.dispatchEvent(new CustomEvent('fluxian:theme', { detail: 'dark' })));
+      for (const target of ['light', 'dark']) {
+        await phasePage.locator('[data-theme-toggle]').first().click();
+        // Sample pixels in the same task as the readiness check, avoiding a race with the short animation.
+        const handle = await phasePage.waitForFunction(() => {
+          const state = window.__fluxianPhaseField;
+          const canvas = document.querySelector('.phase-shift-layer canvas');
+          if (!canvas || !state || state.energy < 0.55 || state.progress < 0.08) return false;
+          const context = canvas.getContext('2d');
+          if (!context) return false;
+          const { width, height } = canvas;
+          const pixels = context.getImageData(0, 0, width, height).data;
+          const counts = [0, 0, 0, 0];
+          for (let y = 0; y < height; y += 2) {
+            for (let x = 0; x < width; x += 2) {
+              if (pixels[(y * width + x) * 4 + 3] > 38)
+                counts[(y >= height / 2 ? 2 : 0) + (x >= width / 2 ? 1 : 0)]++;
+            }
+          }
+          const rect = canvas.getBoundingClientRect();
+          return {
+            counts, pixels: width * height, duration: state.duration,
+            fullViewport: Math.abs(rect.width - innerWidth) <= 1 && Math.abs(rect.height - innerHeight) <= 1,
+            mode: canvas.parentElement.dataset.phaseMode,
+          };
+        });
+        const sample=await handle.jsonValue();
+        if (!sample || sample.mode !== 'canvas' || !sample.fullViewport || sample.pixels > 910000 ||
+            sample.duration !== (viewport.width <= 720 ? 550 : 700) ||
+            (target === 'light' && sample.counts.some(count => count < 8)) ||
+            sample.counts.reduce((total, count) => total + count, 0) < 32) {
+          fail('Lightweight phase visual coverage ' + viewport.width + ' ' + target + ': ' + JSON.stringify(sample));
+        }
+        checks.push({ phase: target, viewport: viewport.width, sample });
+        await phasePage.screenshot({ path: path.join(screenshotDir, 'phase-' + target + '-' + viewport.width + '.png'), fullPage: false });
+        await phasePage.waitForFunction(() => !document.documentElement.dataset.phaseActive);
+      }
+    } finally {
+      await phasePage.close();
+    }
+  }
+}
+
 async function checkDarkRoute(page, route, options = {}) {
   await page.setViewportSize({ width: options.width || 1440, height: options.height || 1000 });
   await page.goto(`${base}${route}`, { waitUntil: 'load' });
@@ -1020,6 +1070,7 @@ try {
   await checkFooterVariants(page);
   await checkBrandLightThemeAndAlignment(page);
   await checkProjectEvidenceLayout(page);
+  await checkLightweightPhase(browser);
 
   await page.screenshot({ path: path.join(screenshotDir, 'ai-km-dark-desktop.png'), fullPage: false });
 
