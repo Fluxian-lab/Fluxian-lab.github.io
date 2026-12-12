@@ -70,40 +70,56 @@ async function checkLightweightPhase(browser) {
       await waitForSettledPage(phasePage);
       await phasePage.evaluate(() => window.dispatchEvent(new CustomEvent('fluxian:theme', { detail: 'dark' })));
       for (const target of ['light', 'dark']) {
-        await phasePage.locator('[data-theme-toggle]').first().click();
-        // Sample pixels in the same task as the readiness check, avoiding a race with the short animation.
-        const handle = await phasePage.waitForFunction(() => {
+        // Install the probe before the click, then capture in the page's own animation loop.
+        // Cross-process locator polling can miss the entire sub-second effect on loaded CI.
+        const sample = await phasePage.evaluate(async () => {
+          const toggle = document.querySelector('[data-theme-toggle]');
+          if (!toggle) return { error: 'no toggle' };
+          const initial = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+          toggle.click();
           const state = window.__fluxianPhaseField;
           const canvas = document.querySelector('.phase-shift-layer canvas');
-          if (!canvas || !state || state.energy < 0.55 || state.progress < 0.08) return false;
-          const context = canvas.getContext('2d');
-          if (!context) return false;
+          if (!state || !canvas) return { error: 'phase did not start' };
+          const firstLift = document.documentElement.style.getPropertyValue('--glacier-lift');
+          const duration = state.duration, mode = canvas.parentElement.dataset.phaseMode;
           const { width, height } = canvas;
-          const pixels = context.getImageData(0, 0, width, height).data;
-          const counts = [0, 0, 0, 0];
-          for (let y = 0; y < height; y += 2) {
-            for (let x = 0; x < width; x += 2) {
-              if (pixels[(y * width + x) * 4 + 3] > 38)
-                counts[(y >= height / 2 ? 2 : 0) + (x >= width / 2 ? 1 : 0)]++;
-            }
-          }
           const rect = canvas.getBoundingClientRect();
-          return {
-            counts, pixels: width * height, duration: state.duration,
-            fullViewport: Math.abs(rect.width - innerWidth) <= 1 && Math.abs(rect.height - innerHeight) <= 1,
-            mode: canvas.parentElement.dataset.phaseMode,
-          };
+          const fullViewport = Math.abs(rect.width - innerWidth) <= 1 && Math.abs(rect.height - innerHeight) <= 1;
+          const context = canvas.getContext('2d');
+          if (!context) return { error: 'no canvas context' };
+          const counts = [0, 0, 0, 0];
+          let sampled = 0, firstBg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+          const end = performance.now() + duration + 120;
+          while (performance.now() < end && window.__fluxianPhaseField) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const live = window.__fluxianPhaseField;
+            if (!live || live.energy < 0.35) continue;
+            const pixels = context.getImageData(0, 0, width, height).data;
+            for (let y = 0; y < height; y += 2) {
+              for (let x = 0; x < width; x += 2) {
+                if (pixels[(y * width + x) * 4 + 3] > 38)
+                  counts[(y >= height / 2 ? 2 : 0) + (x >= width / 2 ? 1 : 0)]++;
+              }
+            }
+            sampled++;
+            if (counts.every(n => n >= 8) || sampled >= 3) break;
+          }
+          return { counts, pixels: width * height, duration, fullViewport, mode, sampled, firstLift, firstBg, initial };
         });
-        const sample=await handle.jsonValue();
-        if (!sample || sample.mode !== 'canvas' || !sample.fullViewport || sample.pixels > 910000 ||
+        if (!sample || sample.error || sample.mode !== 'canvas' || !sample.fullViewport || sample.pixels > 910000 ||
             sample.duration !== (viewport.width <= 720 ? 550 : 700) ||
-            (target === 'light' && sample.counts.some(count => count < 8)) ||
+            (target === 'light' && (sample.counts.some(count => count < 8) || sample.firstLift !== '0%')) ||
             sample.counts.reduce((total, count) => total + count, 0) < 32) {
           fail('Lightweight phase visual coverage ' + viewport.width + ' ' + target + ': ' + JSON.stringify(sample));
         }
         checks.push({ phase: target, viewport: viewport.width, sample });
         await phasePage.screenshot({ path: path.join(screenshotDir, 'phase-' + target + '-' + viewport.width + '.png'), fullPage: false });
         await phasePage.waitForFunction(() => !document.documentElement.dataset.phaseActive);
+        const final = await phasePage.evaluate(() => ({
+          lift: document.documentElement.style.getPropertyValue('--glacier-lift'),
+          bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+        }));
+        if (final.lift || final.bg !== (target === 'light' ? '#e1edf6' : '#080a0b')) fail('Phase palette did not settle: ' + JSON.stringify(final));
       }
     } finally {
       await phasePage.close();

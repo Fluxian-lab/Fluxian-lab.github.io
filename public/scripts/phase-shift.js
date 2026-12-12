@@ -47,6 +47,8 @@ function finish(){
   layer.hidden=true;layer.remove();layer.style.removeProperty('opacity');
   active=null;
   delete root.dataset.phaseActive;
+  root.style.removeProperty('--glacier-lift');
+  root.style.removeProperty('--glacier-veil');
   delete window.__fluxianPhaseField;
   document.querySelector('.gravity-background')?.style.removeProperty('--phase-energy');
 }
@@ -72,27 +74,34 @@ function advance(now,s){
   s.aspect=width/height;
   s.radius=Math.max(...[[0,0],[0,1],[1,0],[1,1]].map(([x,y])=>Math.hypot((x-s.center[0])*s.aspect,y-s.center[1])))+.16;
   // Subtle temporary illumination; no opaque wash or text recoloring.
-  document.querySelector('.gravity-background')?.style.setProperty('--phase-energy',String(s.energy*.38));
+  document.querySelector('.gravity-background')?.style.setProperty('--phase-energy',String(s.cold?0:s.energy*.38));
+  if(s.cold){
+    // Finish the palette lift before the final particle tail, never add white light.
+    const lift=clamp(t/.86);
+    const smooth=lift*lift*(3-2*lift);
+    root.style.setProperty('--glacier-lift',String(smooth*100)+'%');
+    root.style.setProperty('--glacier-veil',String(.18+.82*smooth));
+  }
   return t;
 }
 function fallback(s){
   layer.dataset.phaseMode='fallback';canvas.hidden=true;
   layer.style.setProperty('--phase-x',s.center[0]*100+'%');
   layer.style.setProperty('--phase-y',(1-s.center[1])*100+'%');
-  layer.style.setProperty('--phase-color',s.cold?'rgba(91,137,172,.38)':'rgba(205,159,91,.38)');
+  layer.style.setProperty('--phase-color',s.cold?'rgba(65,103,136,.28)':'rgba(205,159,91,.38)');
   layer.style.setProperty('--phase-width',Math.max(32,height*.075)+'px');
   paintFallback(s);
 }
 function paintFallback(s){
   layer.style.setProperty('--phase-radius',Math.max(0,s.radius*s.progress*height)+'px');
   layer.style.setProperty('--phase-sweep',String(s.progress*140-20)+'%');
-  layer.style.setProperty('--phase-wind',s.cold?'rgba(105,148,181,.12)':'transparent');
+  layer.style.setProperty('--phase-wind',s.cold?'rgba(62,98,130,.07)':'transparent');
   layer.style.opacity=String(s.energy);
 }
 function drawFront(s,cx,cy,r){
   if(r<3)return;
   // Only thin, broken travelling arcs. No broad luminous disc, blur or full-screen fog.
-  ctx.strokeStyle=s.cold?'#7296b1':'#cfa76b';
+  ctx.strokeStyle=s.cold?'#52748e':'#cfa76b';
   ctx.lineWidth=s.cold?1.8:1.6;
   ctx.globalAlpha=s.energy*.38;
   const segments=18,step=TAU/segments;
@@ -125,12 +134,12 @@ function draw(s){
       const opacity=s.energy*(.32+.24*d+.18*edge);
       const length=(4+16*d)*Math.min(1.2,Math.max(.75,width/900));
       ctx.globalAlpha=opacity;
-      ctx.strokeStyle=p.variant===0?'#b6d5e8':'#537d9d';
+      ctx.strokeStyle=p.variant===0?'#819cb2':'#466782';
       ctx.lineWidth=.75+1.3*d;
       ctx.beginPath();ctx.moveTo(x+length,y-length*.27);ctx.lineTo(x,y);ctx.stroke();
       const size=1.3+2.8*d;
-      ctx.fillStyle=p.variant===1?'#f5fbff':'#769cb8';
-      ctx.globalAlpha=s.energy*(.45+.35*d);
+      ctx.fillStyle=p.variant===1?'#9fb7c9':'#587c98';
+      ctx.globalAlpha=s.energy*(.38+.30*d);
       ctx.beginPath();ctx.moveTo(x-size,y);ctx.lineTo(x,y-size*.7);ctx.lineTo(x+size*.68,y+.35*size);ctx.lineTo(x,y+size*.75);ctx.closePath();ctx.fill();
     }
   }else{

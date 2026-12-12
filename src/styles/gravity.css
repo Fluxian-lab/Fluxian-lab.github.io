@@ -187,11 +187,18 @@ html:is([data-motion='off'], [data-motion='simple']) .gravity-background {
 }
 
 /* The shared phase clock lights the accretion region without moving or replacing it. */
-html[data-phase-active] .gravity-background :is(.disc-back, .disc-front) {
+html[data-phase-active='dark'] .gravity-background :is(.disc-back, .disc-front) {
   filter: brightness(calc(1 + var(--phase-energy, 0) * 0.7))
     saturate(calc(1 + var(--phase-energy, 0) * 0.4));
 }
 
-html[data-phase-active] .gravity-background .photon-ring {
+html[data-phase-active='dark'] .gravity-background .photon-ring {
   filter: brightness(calc(1 + var(--phase-energy, 0) * 0.65));
+}
+
+/* Avoid white atmospheric gradients abruptly appearing during cooling.
+   The existing light-theme veils return gradually with the palette. */
+html[data-phase-active='light'] .gravity-background .ember-stage::before,
+html[data-phase-active='light'] .gravity-background .ember-stage::after {
+  opacity: var(--glacier-veil, 0.18);
 }

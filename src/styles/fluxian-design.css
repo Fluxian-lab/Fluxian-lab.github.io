@@ -506,3 +506,27 @@ html[data-phase-active] [data-fuzzy-text] {
     display: none !important;
   }
 }
+
+/* Cold phase: a paired steel-blue palette lifts gently into the unchanged
+   Glacier palette. No full-screen white layer, filter or DOM snapshots.
+   Keep dark text on a sufficiently light intermediate surface. */
+html[data-phase-active='light']:not([data-theme='dark']) {
+  --glacier-lift: 0%;
+  --bg: color-mix(in srgb, #92a5b5, #e1edf6 var(--glacier-lift));
+  --paper: color-mix(in srgb, #a1b3c1, #f0f8ff var(--glacier-lift));
+  --ink: color-mix(in srgb, #13283a, #1c354c var(--glacier-lift));
+  --primary: var(--ink);
+  --muted: color-mix(in srgb, #20394b, #40596c var(--glacier-lift));
+  --secondary: color-mix(in srgb, #19384e, #315e7c var(--glacier-lift));
+  --accent: var(--secondary);
+  --line: color-mix(in srgb, #6b8295, #b5cadb var(--glacier-lift));
+  --surface-strong: color-mix(in srgb, #a0b1bf, #e4ebf1 var(--glacier-lift));
+  --brand-secondary-bg: var(--surface-strong);
+  --brand-background:
+    radial-gradient(ellipse at 72% 18%, color-mix(in srgb, #8198ac, #c4dced var(--glacier-lift)), transparent 56%),
+    linear-gradient(145deg, var(--paper), var(--bg) 52%, color-mix(in srgb, #8da3b5, #d1e5f4 var(--glacier-lift)));
+  --brand-glass: color-mix(in srgb, rgba(157, 176, 191, 0.65), rgba(250, 252, 254, 0.65) var(--glacier-lift));
+  --brand-glass-strong: color-mix(in srgb, rgba(157, 176, 191, 0.94), rgba(250, 252, 254, 0.94) var(--glacier-lift));
+  --brand-card: var(--brand-glass);
+  --brand-modal: var(--brand-glass-strong);
+}
