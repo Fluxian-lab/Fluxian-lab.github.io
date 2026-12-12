@@ -948,6 +948,30 @@ async function checkPhaseShift(page) {
   await page.waitForFunction(() => window.__fluxianPhaseField?.radius > 0);
   if (await page.locator('.phase-shift-layer').count() !== 1) fail('Duplicate or missing phase layer');
   if (await page.locator('.phase-old-backdrop, [data-phase-region]').count()) fail('Live content must not receive artificial palette blocks');
+  // Verify actual painted ice across all quadrants, not merely a mounted layer.
+  const ice = await page.evaluate(async () => {
+    const canvas = document.querySelector('.phase-shift-layer canvas');
+    const ctx = canvas?.getContext('2d');
+    if (!ctx) return null;
+    const {width, height} = canvas;
+    const hits = [0,0,0,0];
+    let previous = null, changed = 0, samples = 0;
+    const until = performance.now() + 650;
+    while (performance.now() < until && document.documentElement.dataset.phaseActive) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const data = ctx.getImageData(0,0,width,height).data;
+      for(let y=0;y<height;y+=2)for(let x=0;x<width;x+=2){
+        const i=(y*width+x)*4;
+        if(data[i+3]>38)hits[(y>=height/2?2:0)+(x>=width/2?1:0)]++;
+        if(previous&&Math.abs(data[i+3]-previous[i+3])>38)changed++;
+      }
+      previous=data;samples++;
+      if(samples>=3&&hits.every(n=>n>20)&&changed>40)break;
+    }
+    return {hits,changed,samples,pixels:width*height};
+  });
+  if (!ice || ice.hits.some(n=>n<=20) || ice.changed<=40 || ice.pixels>910000)
+    fail('Cold phase coverage, motion or backing pixel budget failed: '+JSON.stringify(ice));
   await page.waitForFunction(() => window.__fluxianPhaseField?.progress > 0.08);
   await toggle.click();
   await settled();
@@ -979,7 +1003,7 @@ async function checkPhaseFallback(browser) {
       localStorage.setItem('resume-theme', 'dark');
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
-        if (kind === 'webgl' || kind === 'webgl2' || kind === 'experimental-webgl') return null;
+        if (kind === '2d' && this.parentElement?.classList.contains('phase-shift-layer')) return null;
         return getContext.call(this, kind, ...args);
       };
     });

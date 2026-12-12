@@ -486,7 +486,8 @@ html[data-motion='off']::view-transition-new(*) {
     transparent max(0px, calc(var(--phase-radius) - var(--phase-width))),
     var(--phase-color) var(--phase-radius),
     transparent calc(var(--phase-radius) + var(--phase-width))
-  );
+  ),
+  linear-gradient(110deg, transparent calc(var(--phase-sweep) - 24%), var(--phase-wind) var(--phase-sweep), transparent calc(var(--phase-sweep) + 24%));
 }
 
 /* The live UI changes its paired palette atomically. Only the atmosphere
