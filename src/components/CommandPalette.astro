@@ -186,4 +186,53 @@ const isZh = lang === 'zh';
       display: none;
     }
   }
+
+  @media screen and (max-width: 900px) {
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .command-heading,
+    .command-input,
+    .command-status {
+      flex-shrink: 0;
+    }
+
+    .command-results {
+      min-height: 0;
+      overscroll-behavior: contain;
+    }
+
+    .command-heading button,
+    .command-input svg {
+      flex-shrink: 0;
+    }
+
+    input {
+      min-width: 0;
+      font-size: max(16px, 1rem);
+    }
+
+    /* Keyboard shortcuts are not useful on a touch-only screen. */
+    @media (hover: none) and (pointer: coarse) {
+      .command-footer {
+        display: none;
+      }
+    }
+  }
+
+  @media screen and (max-height: 500px) and (max-width: 900px) {
+    dialog {
+      max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      padding-block: 8px;
+    }
+
+    .command-input {
+      margin-block: 4px 6px;
+    }
+  }
+
 </style>

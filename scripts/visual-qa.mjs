@@ -880,6 +880,71 @@ async function checkBrandLightThemeAndAlignment(page) {
   }
 }
 
+
+async function checkTouchResponsiveRoutes(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true,
+    deviceScaleFactor: 2, reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(() => localStorage.setItem('resume-theme', 'dark'));
+    const routes = ['/', '/en/', '/projects/', '/en/projects/', '/profile/', '/en/profile/',
+      '/resources/', '/en/resources/', '/research/bioisosteres/', '/en/research/bioisosteres/',
+      '/engineering/wood-architecture/', '/silicon-ashes/courses/ai-research-efficiency/'];
+    for (const viewport of [{ width: 320, height: 640 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(viewport);
+      for (const route of routes) {
+        await page.goto(base + route, { waitUntil: 'load' });
+        await waitForSettledPage(page);
+        await page.evaluate(() => document.fonts.ready);
+        const result = await page.evaluate(() => {
+          const masthead = document.querySelector('.sa-nav');
+          const brand = masthead?.querySelector('.brand-name');
+          const tools = masthead?.querySelector('.fx-header-tools');
+          const nav = masthead?.querySelector('.primary-nav');
+          const controls = [...(masthead?.querySelectorAll('.primary-link, .fx-theme-toggle, .search-trigger, .language-link') || [])];
+          const fits = element => {
+            const rect = element.getBoundingClientRect();
+            return rect.left >= -1 && rect.right <= innerWidth + 1;
+          };
+          const brandRect = brand?.getBoundingClientRect();
+          const navRect = nav?.getBoundingClientRect();
+          return {
+            overflow: document.documentElement.scrollWidth > innerWidth + 1,
+            brandFits: !!brandRect && !!tools && fits(brand) && brandRect.right <= tools.getBoundingClientRect().left + 1,
+            controlsFit: controls.length >= 6 && controls.every(el => fits(el) && el.getBoundingClientRect().height >= 43),
+            landscapeCompact: innerWidth < 650 || innerHeight > 500 || (!!navRect && !!masthead && masthead.getBoundingClientRect().height <= 65 && navRect.top < 20),
+          };
+        });
+        if (result.overflow || !result.brandFits || !result.controlsFit || !result.landscapeCompact)
+          fail(route + ' touch viewport ' + viewport.width + 'x' + viewport.height + ': ' + JSON.stringify(result));
+        checks.push({ route, touchViewport: viewport, ...result });
+      }
+      await page.goto(base + '/', { waitUntil: 'load' });
+      await waitForSettledPage(page);
+      for (const [trigger, selector] of [
+        ['[data-command-open]', '#fluxian-command'],
+        ['[data-display-open]', '[data-display-dialog]'],
+        ['.sidebar-contact [data-contact-dialog="wecom"]', '#wecom'],
+      ]) {
+        await page.locator(trigger).first().click();
+        await page.waitForSelector(selector + '[open]');
+        const fits = await page.locator(selector).evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
+        });
+        if (!fits) fail(selector + ' overflows touch viewport ' + viewport.width + 'x' + viewport.height);
+        await page.screenshot({ path: path.join(screenshotDir, 'touch-' + selector.replace(/[^a-z]/g, '') + '-' + viewport.width + '.png') });
+        await page.keyboard.press('Escape');
+        await page.waitForSelector(selector, { state: 'hidden' });
+      }
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 const child = startPreview();
 
 try {
@@ -1087,6 +1152,7 @@ try {
   await checkBrandLightThemeAndAlignment(page);
   await checkProjectEvidenceLayout(page);
   await checkLightweightPhase(browser);
+  await checkTouchResponsiveRoutes(browser);
 
   await page.screenshot({ path: path.join(screenshotDir, 'ai-km-dark-desktop.png'), fullPage: false });
 

@@ -57,4 +57,14 @@ const zh = lang === 'zh';
       display: none !important;
     }
   }
+
+  @media screen and (max-width: 900px) {
+    .pwa-update {
+      right: max(16px, env(safe-area-inset-right, 0px));
+      max-width: calc(100% - max(16px, env(safe-area-inset-right, 0px)) - max(16px, env(safe-area-inset-left, 0px)));
+      max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+    }
+  }
+
 </style>

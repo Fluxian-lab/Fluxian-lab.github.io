@@ -524,4 +524,28 @@ const copy = isZh
       flex-basis: 100%;
     }
   }
+
+  @media screen and (max-width: 900px) {
+    input,
+    select {
+      min-width: 0;
+      max-width: 100%;
+      font-size: max(16px, 1rem);
+    }
+
+    .study-search-actions,
+    .study-actions,
+    .filter-field,
+    .format-field {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+
+  @media screen and (max-width: 360px) {
+    .study-filters {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
 </style>
