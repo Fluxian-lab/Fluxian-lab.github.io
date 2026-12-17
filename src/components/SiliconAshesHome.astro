@@ -11,7 +11,6 @@ import { routePath } from '../lib/siteRoutes';
 import { knowledgeTopics, topicPath } from '../lib/knowledgeTopics';
 import { getStudyMaterials } from '../lib/studyMaterials';
 import projects from '../data/portfolio.json';
-import settings from '../data/admin-settings.json';
 import ProjectEntry from './resume/ProjectEntry.astro';
 import FuzzyText from './silicon-embers/FuzzyText.astro';
 
@@ -65,7 +64,6 @@ const sections = [
       </FuzzyText>
     </h1>
     <p class="pen-name">浔川</p>
-    <p class="identity-focus">{settings.focus[lang]}</p>
     <BrandMotto />
     <SidebarContact {lang} />
     <div class="section-dock">
@@ -263,12 +261,6 @@ const sections = [
     margin: 8px 0 24px;
     font-size: clamp(2.6rem, 4.1vw, 3.5rem);
     letter-spacing: 0.22em;
-  }
-
-  .identity-focus {
-    margin: 6px 0 20px;
-    color: var(--paper);
-    font-size: 1.12rem;
   }
 
   .section-dock {
@@ -528,11 +520,6 @@ const sections = [
     .pen-name {
       font-size: clamp(2.2rem, 9vw, 2.8rem);
       margin: 6px 0 18px;
-    }
-
-    .identity-focus {
-      margin: 2px 0 10px;
-      font-size: 1rem;
     }
 
     .editorial-content :global(.fx-anchor) {
