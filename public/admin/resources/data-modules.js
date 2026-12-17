@@ -77,18 +77,10 @@ export function createDataModules({ api, route, adminApi, level = () => 'L1', sa
 
   function renderSettings(host, path) {
     const data = parse(path);
-    if (!data || !data.focus || !Array.isArray(data.nav)) {
+    if (!data || !Array.isArray(data.nav)) {
       host.textContent = '站点设置格式错误，请先修复 src/data/admin-settings.json。';
       return;
     }
-    field(host, '中文聚焦文案', data.focus.zh, (value) => {
-      data.focus.zh = value;
-      sync(path, data);
-    });
-    field(host, '英文聚焦文案', data.focus.en, (value) => {
-      data.focus.en = value;
-      sync(path, data);
-    });
     const themeWrap = document.createElement('label');
     themeWrap.textContent = '默认主题';
     const theme = document.createElement('select');
