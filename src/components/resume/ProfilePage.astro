@@ -5,7 +5,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProjectEntry from './ProjectEntry.astro';
 import projects from '../../data/portfolio.json';
 import common from '../../data/common.json';
-import settings from '../../data/admin-settings.json';
 import { getProfile } from '../../lib/resumeData';
 import { evidenceById } from '../../data/credibilityCatalog';
 import type { SiteLang } from '../../data/resumeCatalog';
@@ -60,7 +59,6 @@ const copy = isZh
       <p class="profile-kicker">ACADEMIC PROFILE</p>
       <h1>{data.person.name}</h1>
       <p class="subtitle">{data.education.school} · {data.education.major}</p>
-      <p class="profile-focus">{settings.focus[lang]}</p>
       <div class="profile-card-copy" id="contact">
         <button type="button" data-contact-dialog="contact-email" aria-haspopup="dialog">{data.person.email}</button>
         <button type="button" data-contact-dialog="contact-github" aria-haspopup="dialog">GitHub ↗</button>
@@ -266,16 +264,10 @@ const copy = isZh
     overflow-wrap: anywhere;
   }
 
-  .subtitle,
-  .profile-focus {
+  .subtitle {
     margin: 8px 0;
     line-height: 1.7;
     color: var(--muted);
-  }
-
-  .profile-focus {
-    color: var(--primary);
-    font-size: 1.05rem;
   }
 
   .profile-card-copy,

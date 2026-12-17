@@ -44,7 +44,6 @@ function checkPortfolio(data, base) {
 
 function checkSettings(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail('站点设置格式错误。');
-  if (!data.focus || !isText(data.focus.zh) || !isText(data.focus.en)) fail('站点聚焦文案不能为空。');
   if (!themes.has(data.theme)) fail('主题只能是 dark 或 light。');
   if (!Array.isArray(data.nav) || !data.nav.length || data.nav.length > 5) fail('导航需保留 1–5 个入口。');
   const seen = new Set();
