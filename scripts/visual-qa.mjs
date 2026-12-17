@@ -923,10 +923,15 @@ async function checkTouchResponsiveRoutes(browser) {
       }
       await page.goto(base + '/', { waitUntil: 'load' });
       await waitForSettledPage(page);
+      // Display settings was deliberately retired. Test the public contract,
+      // not an obsolete control, and prevent it from returning accidentally.
+      if (await page.locator('[data-display-open], [data-display-dialog]').count()) {
+        fail('Retired display settings must not appear on the public homepage');
+      }
       for (const [trigger, selector] of [
         ['[data-command-open]', '#fluxian-command'],
-        ['[data-display-open]', '[data-display-dialog]'],
         ['.sidebar-contact [data-contact-dialog="wecom"]', '#wecom'],
+        ['.sidebar-contact [data-contact-dialog="contact-profile"]', '#contact-profile'],
       ]) {
         await page.locator(trigger).first().click();
         await page.waitForSelector(selector + '[open]');
