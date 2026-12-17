@@ -2,6 +2,7 @@
 import { getStudyMaterials } from '../lib/studyMaterials';
 import StudyOfflinePanel from './StudyOfflinePanel.astro';
 import KnowledgeTopicLinks from './KnowledgeTopicLinks.astro';
+import { coursePaths } from '../data/courseCatalog';
 
 interface Props {
   lang: 'zh' | 'en';
@@ -79,6 +80,9 @@ const copy = isZh
   </div>
 
   <p class="share-status" data-study-share-status role="status"></p>
+  <div class="resource-pathways">
+    <a href={coursePaths[lang] + '/'}>{isZh ? 'AI 编程与科研效率课程' : 'AI programming and research efficiency'} ↗</a>
+  </div>
   <KnowledgeTopicLinks {lang} {subjects} />
   <StudyOfflinePanel {lang} />
   <div class="study-layout">
@@ -145,7 +149,7 @@ const copy = isZh
                   data-subject={item.subject}
                   data-format={item.format}
                   data-folder={item.folder}
-                  data-keywords={`${item.subject} ${item.title} ${item.format}`}
+                  data-keywords={`${item.subject} ${item.folder} ${item.title} ${item.format}`}
                 >
                   <div class="study-file-copy">
                     <span class="file-subject">{item.folder || copy.other}</span>
@@ -250,6 +254,17 @@ const copy = isZh
     color: var(--muted);
     font-family: var(--font-mono);
     font-size: 0.8rem;
+  }
+
+  .resource-pathways a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 
   .study-search {

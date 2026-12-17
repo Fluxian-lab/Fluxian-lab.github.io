@@ -8,7 +8,8 @@ import { riverbound, riverboundPath } from '../lib/riverbound';
 import SidebarContact from './silicon-embers/SidebarContact.astro';
 import type { SiliconEmbersLang } from '../data/siliconEmbersHome';
 import { routePath } from '../lib/siteRoutes';
-import { getProfile } from '../lib/resumeData';
+import { knowledgeTopics, topicPath } from '../lib/knowledgeTopics';
+import { getStudyMaterials } from '../lib/studyMaterials';
 import projects from '../data/portfolio.json';
 import settings from '../data/admin-settings.json';
 import ProjectEntry from './resume/ProjectEntry.astro';
@@ -20,24 +21,19 @@ export interface Props {
 
 const { lang } = Astro.props;
 const isZh = lang === 'zh';
-const profile = getProfile(lang);
-const timeline = [
-  {
-    period: profile.education.period,
-    title: profile.education.school,
-    summary: `${profile.education.major} · ${profile.education.degree}`,
-    order: '9999',
-  },
-  ...profile.experience.map((item) => ({ ...item, order: item.period.slice(0, 7) })),
-  ...profile.achievements
-    .filter((item) => ['mcm-2026-honorable-mention', 'cumcm-2024-jiangsu-first'].includes(item.id))
-    .map((item) => ({ ...item, order: String(item.year) })),
-].sort((a, b) => b.order.localeCompare(a.order));
+const featuredTopics = ['ai-agents', 'computational-chemistry', 'research-workflows', 'education-tools']
+  .flatMap((id) => knowledgeTopics.filter((topic) => topic.id === id));
+const subjectCounts = new Map<string, number>();
+for (const material of getStudyMaterials()) {
+  if (material.subject) subjectCounts.set(material.subject, (subjectCounts.get(material.subject) ?? 0) + 1);
+}
+const studySubjects = [...subjectCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+const subjectHref = (subject: string) => routePath('resources', lang) + '?' + new URLSearchParams({ subject }).toString();
 const featuredProjects = projects.slice(0, 3);
 const otherProjects = projects.slice(3);
 const sections = [
   { id: 'works', title: isZh ? '作品' : 'Projects' },
-  { id: 'experience', title: isZh ? '经历' : 'Experience' },
+  { id: 'experience', title: isZh ? '知识' : 'Knowledge' },
   { id: 'learning', title: isZh ? '资源' : 'Resources' },
 ] as const;
 ---
@@ -94,22 +90,17 @@ const sections = [
     </section>
     <section id="experience">
       <CrystalDivider />
-      <CrystalHeading title={sections[1].title} index="02 / EXPERIENCE" />
-      <div class="entry-list fx-timeline">
-        {
-          timeline.map((item) => (
-            <article class="editorial-entry timeline-entry">
-              <span class="entry-date">{item.period}</span>
-              <div>
-                <h3>{item.title}</h3>
-                <p>{item.summary}</p>
-              </div>
-            </article>
-          ))
-        }
+      <CrystalHeading title={sections[1].title} index="02 / KNOWLEDGE" />
+      <div class="entry-list knowledge-entries">
+        {featuredTopics.map((topic) => (
+          <a class="editorial-entry" href={topicPath(topic.id, lang)} data-home-topic={topic.id}>
+            <h3>{topic[lang]} ↗</h3>
+            <p>{topic.aliases.filter((alias) => isZh ? /[\u3400-\u9fff]/.test(alias) : !/[\u3400-\u9fff]/.test(alias)).join(' · ')}</p>
+          </a>
+        ))}
       </div>
-      <a class="text-link fx-action" href={routePath('resume-academic', lang)}>
-        {isZh ? '查看完整科研简历' : 'View full CV'} ↗
+      <a class="text-link fx-action" href={routePath('topics', lang)}>
+        {isZh ? '浏览全部知识主题' : 'Explore all knowledge topics'} ↗
       </a>
     </section>
     <section id="learning">
@@ -122,6 +113,15 @@ const sections = [
             {isZh ? '课程复习笔记与原创整理，公开下载。' : 'Original study notes and course materials for download.'}
           </p>
         </a>
+        {studySubjects.length > 0 && (
+          <div class="subject-shortcuts" role="group" aria-label={isZh ? '按科目直达' : 'Browse by subject'}>
+            {studySubjects.map(([subject, count]) => (
+              <a href={subjectHref(subject)} data-home-subject={subject}>
+                <span>{subject}</span><span class="subject-count">{count}</span>
+              </a>
+            ))}
+          </div>
+        )}
         <a class="editorial-entry" href={`${coursePaths[lang]}/`}>
           <h3>{isZh ? 'AI 编程与科研效率' : 'AI programming and research efficiency'} ↗</h3>
         </a>
@@ -374,10 +374,35 @@ const sections = [
     line-height: 1.7;
   }
 
-  .timeline-entry {
+  .subject-shortcuts {
     display: grid;
-    grid-template-columns: minmax(0, 126px) minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    margin-block: 4px 8px;
+  }
+
+  .subject-shortcuts a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    min-width: 0;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
+  }
+
+  .subject-shortcuts a:hover,
+  .subject-shortcuts a:focus-visible {
+    color: var(--ember-strong);
+  }
+
+  .subject-count {
+    flex-shrink: 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
   }
 
   .entry-date,
@@ -528,9 +553,8 @@ const sections = [
       padding: 14px 0;
     }
 
-    .timeline-entry {
+    .subject-shortcuts {
       grid-template-columns: minmax(0, 1fr);
-      gap: 4px;
     }
   }
 

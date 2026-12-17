@@ -344,6 +344,17 @@ async function checkLearningSpace(page) {
 async function checkStudyLibrary(page) {
   for (const prefix of ['', '/en']) {
     await page.goto(previewBase + prefix + '/', { waitUntil: 'load' });
+    const subjectShortcut = page.locator('[data-home-subject]').first();
+    if (await subjectShortcut.count()) {
+      const subject = await subjectShortcut.getAttribute('data-home-subject');
+      const href = await subjectShortcut.getAttribute('href');
+      await subjectShortcut.click();
+      await page.locator('[data-study-query]').waitFor({ state: 'visible' });
+      if (!href || new URL(page.url()).searchParams.get('subject') !== subject) fail('Home subject shortcut lost its filter');
+      const visibleSubjects = await page.locator('[data-study-file]:visible').evaluateAll((rows) => rows.map(row => row.getAttribute('data-subject')));
+      if (!visibleSubjects.length || visibleSubjects.some(value => value !== subject)) fail('Home subject shortcut did not restore filtered files');
+      await page.goto(previewBase + prefix + '/', { waitUntil: 'load' });
+    }
     const entry = page.locator('#learning a').filter({ hasText: prefix ? 'Study archive' : '复习资料库' });
     if ((await entry.count()) !== 1) fail(prefix + ': study archive entry missing');
     await entry.click();
@@ -618,7 +629,13 @@ async function checkEditorialHome(page) {
         fail(`${prefix}: editorial section order changed: ${ids.join(',')}`);
       }
       if (await page.locator('.editorial-identity .identity-name').count()) fail(`${prefix}: real name remains in brand sidebar`);
-      if ((await page.locator('#experience .timeline-entry').count()) < 3) fail(`${prefix}: timeline incomplete`);
+      if (await page.locator('#experience .timeline-entry').count()) fail(`${prefix}: academic timeline must not appear on brand home`);
+      const topicLinks = await page.locator('#experience [data-home-topic]').all();
+      if (topicLinks.length !== 4) fail(`${prefix}: curated topic links missing`);
+      for (const link of topicLinks) {
+        const href = await link.getAttribute('href');
+        if (!href || !(await page.request.get(previewBase + href)).ok()) fail(`${prefix}: topic link is unavailable: ${href}`);
+      }
       const projects = page.locator('#works .project-entry');
       if ((await projects.count()) !== 6) fail(`${prefix}: six project entries required`);
       const selected = await page.locator('#works .featured').evaluateAll((items) => items.map((item) => item.getAttribute('data-project')));
