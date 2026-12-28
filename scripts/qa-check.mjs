@@ -966,33 +966,48 @@ async function checkPhaseShift(page) {
   });
   if (palette.join(',') !== '#080a0b,#e6e1d7,#b79562,#141719,#34383a')
     fail('Original Ember palette drifted: ' + palette.join(','));
+  // Verify actual painted ice across all quadrants, not merely a mounted layer.
+  // Sample from the event itself. Waiting for multiple browser round trips first
+  // could consume most of the transition on software-rendered CI runners.
+  await page.evaluate(() => {
+    window.__phaseSamples = new Promise(resolve => {
+      const timeout = setTimeout(() => resolve(null), 8000);
+      window.addEventListener('fluxian:phase-shift', () => {
+        // Let every synchronous animation listener run before reading its canvas.
+        resolve(Promise.resolve().then(async () => {
+            clearTimeout(timeout);
+            const layers = document.querySelectorAll('.phase-shift-layer').length;
+            const overrides = document.querySelectorAll('.phase-old-backdrop, [data-phase-region]').length;
+            const radius = window.__fluxianPhaseField?.radius;
+            const canvas = document.querySelector('.phase-shift-layer canvas');
+            const ctx = canvas?.getContext('2d');
+            if (!ctx) return null;
+            const {width, height} = canvas;
+            const hits = [0,0,0,0];
+            let previous = null, changed = 0, samples = 0;
+            const until = performance.now() + 350;
+            while (performance.now() < until && document.documentElement.dataset.phaseActive) {
+              if(samples>0)await new Promise(next => requestAnimationFrame(next));
+              const data = ctx.getImageData(0,0,width,height).data;
+              for(let y=0;y<height;y+=2)for(let x=0;x<width;x+=2){
+                const i=(y*width+x)*4;
+                if(data[i+3]>38)hits[(y>=height/2?2:0)+(x>=width/2?1:0)]++;
+                if(previous&&Math.abs(data[i+3]-previous[i+3])>38)changed++;
+              }
+              previous=data;samples++;
+              if(samples>=2&&hits.every(n=>n>20)&&changed>40)break;
+            }
+            return {layers,overrides,radius,hits,changed,samples,pixels:width*height};
+        }));
+      }, {once:true});
+    });
+  });
   await toggle.click();
   if (await theme() === 'dark') fail('Theme toggle did not apply immediately');
-  await page.waitForFunction(() => window.__fluxianPhaseField?.radius > 0);
-  if (await page.locator('.phase-shift-layer').count() !== 1) fail('Duplicate or missing phase layer');
-  if (await page.locator('.phase-old-backdrop, [data-phase-region]').count()) fail('Live content must not receive artificial palette blocks');
-  // Verify actual painted ice across all quadrants, not merely a mounted layer.
-  const ice = await page.evaluate(async () => {
-    const canvas = document.querySelector('.phase-shift-layer canvas');
-    const ctx = canvas?.getContext('2d');
-    if (!ctx) return null;
-    const {width, height} = canvas;
-    const hits = [0,0,0,0];
-    let previous = null, changed = 0, samples = 0;
-    const until = performance.now() + 350;
-    while (performance.now() < until && document.documentElement.dataset.phaseActive) {
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      const data = ctx.getImageData(0,0,width,height).data;
-      for(let y=0;y<height;y+=2)for(let x=0;x<width;x+=2){
-        const i=(y*width+x)*4;
-        if(data[i+3]>38)hits[(y>=height/2?2:0)+(x>=width/2?1:0)]++;
-        if(previous&&Math.abs(data[i+3]-previous[i+3])>38)changed++;
-      }
-      previous=data;samples++;
-      if(samples>=2&&hits.every(n=>n>20)&&changed>40)break;
-    }
-    return {hits,changed,samples,pixels:width*height};
-  });
+  const ice = await page.evaluate(() => window.__phaseSamples);
+  if (!(ice?.radius > 0)) fail('Missing phase field radius');
+  if (ice?.layers !== 1) fail('Duplicate or missing phase layer');
+  if (ice?.overrides !== 0) fail('Live content must not receive artificial palette blocks');
   if (!ice || ice.hits.some(n=>n<=20) || ice.changed<=40 || ice.pixels>910000)
     fail('Cold phase coverage, motion or backing pixel budget failed: '+JSON.stringify(ice));
   // The short effect may have settled while sampling pixels; exercise reversal separately.
