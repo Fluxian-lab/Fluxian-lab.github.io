@@ -14,6 +14,11 @@
       "id": "projects",
       "zh": "作品",
       "en": "Projects"
+    },
+    {
+      "id": "labs",
+      "zh": "实验室",
+      "en": "Labs"
     }
   ],
   "theme": "dark"

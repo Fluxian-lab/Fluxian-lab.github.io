@@ -200,8 +200,8 @@ for (const [relative, marker] of [
 
 const navBlocks = [...homeCopySource.matchAll(/nav:\s*\[([\s\S]*?)\],/g)].map((match) => match[1]);
 const expectedNavLabels = [
-  ['主站', '资源', '作品'],
-  ['Home', 'Resources', 'Projects'],
+  ['主站', '资源', '作品', '实验室'],
+  ['Home', 'Resources', 'Projects', 'Labs'],
 ];
 if (navBlocks.length !== expectedNavLabels.length) {
   failures.push('Brand copy must define exactly one Chinese and one English primary nav');

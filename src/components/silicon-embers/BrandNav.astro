@@ -145,9 +145,14 @@ const isActive = (href: string) => {
       grid-column: 1 / -1;
       grid-row: 2;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
       width: 100%;
       gap: 0;
+    }
+
+    :global(html[lang='en']) .primary-link {
+      font-size: clamp(0.6875rem, 3.05vw, 0.8125rem);
     }
 
     .sa-nav > :global(.fx-header-tools) {
@@ -191,7 +196,7 @@ const isActive = (href: string) => {
     .sa-nav .primary-nav {
       grid-column: 2;
       grid-row: 1;
-      grid-template-columns: repeat(3, minmax(44px, auto));
+      grid-auto-columns: minmax(44px, auto);
     }
 
     .sa-nav > :global(.fx-header-tools) {

@@ -18,6 +18,7 @@ export const siliconEmbersHomeCopy = {
       { label: '主站', href: '/' },
       { label: '资源', href: '/resources/' },
       { label: '作品', href: '#works' },
+      { label: '实验室', href: '/labs/distillation/' },
     ],
     hero: {
       eyebrow: '',
@@ -147,6 +148,7 @@ export const siliconEmbersHomeCopy = {
       { label: 'Home', href: '/en/' },
       { label: 'Resources', href: '/en/resources/' },
       { label: 'Projects', href: '#works' },
+      { label: 'Labs', href: '/labs/distillation/' },
     ],
     hero: {
       eyebrow: '',

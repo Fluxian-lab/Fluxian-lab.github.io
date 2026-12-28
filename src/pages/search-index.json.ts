@@ -19,6 +19,15 @@ export const GET: APIRoute = async () => {
       ? { page: '页面', project: '作品', resource: '资源', course: '课程' }
       : { page: 'Page', project: 'Project', resource: 'Resource', course: 'Course' };
     return [
+      {
+        lang,
+        title: isZh ? '实验室 · 浮阀精馏塔' : 'Labs · Valve tray distillation',
+        href: '/labs/distillation/',
+        kind: labels.resource,
+        description: isZh
+          ? '三维交互实验、苯–甲苯分离与 McCabe–Thiele 图解计算'
+          : 'Interactive distillation column and McCabe–Thiele calculations in Chinese',
+      },
       ...(isZh
         ? articles.map(({ title, slug, body }) => ({
             lang,

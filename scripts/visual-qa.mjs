@@ -1170,7 +1170,7 @@ try {
     legacy: el.querySelectorAll('.secondary-toggle, .secondary-nav').length,
     grid: getComputedStyle(el).display,
   }));
-  if (mobileNav.links !== 3 || mobileNav.legacy || mobileNav.grid !== 'grid')
+  if (mobileNav.links !== 4 || mobileNav.legacy || mobileNav.grid !== 'grid')
     fail('/en/projects#ai-km does not use the homepage mobile masthead');
   checks.push({ route: '/en/projects#ai-km', viewport: '390x844', mobileNav });
   await page.screenshot({ path: path.join(screenshotDir, 'en-ai-km-dark-mobile-nav.png'), fullPage: false });

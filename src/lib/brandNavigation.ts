@@ -6,6 +6,7 @@ export function brandNavigation(lang: SiteLang, home = false) {
     home: routePath('brand-home', lang),
     resources: routePath('resources', lang),
     projects: home ? '#works' : routePath('projects', lang),
+    labs: '/labs/distillation/',
   };
   return settings.nav.flatMap((item) => {
     const href = hrefs[item.id];
