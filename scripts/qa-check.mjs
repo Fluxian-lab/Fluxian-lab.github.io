@@ -1,3 +1,4 @@
+import { createAdminServer } from './admin-server.mjs';
 import { chromium } from 'playwright';
 import {
   containsEncodingCorruption,
@@ -228,6 +229,8 @@ async function checkXml(page) {
 }
 
 async function checkStudyManager(browser) {
+  const admin=createAdminServer(0,async()=>{throw Error('Unexpected fixture request')});
+  await new Promise((resolve,reject)=>admin.once('error',reject).listen(0,'127.0.0.1',resolve));
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   const errors = [];
   const head = 'a'.repeat(40);
@@ -258,7 +261,7 @@ async function checkStudyManager(browser) {
     return reply({}, 404);
   });
   try {
-    await page.goto(previewBase + '/admin/resources/', { waitUntil: 'load' });
+    await page.goto('http://127.0.0.1:'+admin.address().port+'/admin/resources/', { waitUntil: 'load' });
     const themeToggle = page.locator('#theme-toggle');
     if (!(await themeToggle.isVisible())) fail('Study manager missing shared theme control');
     const root = page.locator('html');
@@ -314,6 +317,7 @@ async function checkStudyManager(browser) {
     await page.locator('#private-inbox').waitFor({ state: 'visible' });
     if (errors.length) fail('Study manager browser errors: ' + errors.join('; '));
   } finally {
+    admin.close();
     await page.close({ runBeforeUnload: false });
   }
 }

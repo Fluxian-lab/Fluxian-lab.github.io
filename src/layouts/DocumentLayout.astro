@@ -50,6 +50,7 @@ const ogImageUrl = ogImagePath ? absoluteUrl(ogImagePath) : undefined;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <SecurityMeta />
     <script is:inline data-theme-init>
       (function () {
         var root = document.documentElement;
@@ -67,7 +68,6 @@ const ogImageUrl = ogImagePath ? absoluteUrl(ogImagePath) : undefined;
         }
       })();
     </script>
-    <SecurityMeta />
     {gravityProfile && supportsContinuousGravity(Astro.url.pathname) && <ClientRouter fallback="swap" />}
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -133,7 +133,7 @@ const ogImageUrl = ogImagePath ? absoluteUrl(ogImagePath) : undefined;
     <ReadingProgress {lang} />
     <MediaViewer {lang} />
     <ThemeRuntime />
-    {gravityProfile && <script is:inline type="module" src="/scripts/phase-shift.js"></script>}
+    {gravityProfile && <script is:inline type="module" src="/scripts/phase-shift.js" />}
     {gravityProfile && <PwaUpdatePanel {lang} />}
     <script>
       import '../lib/localLibraryRuntime';

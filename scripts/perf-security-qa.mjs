@@ -43,7 +43,8 @@ function runHeaderChecks() {
       headers.match(new RegExp(`${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([\\s\\S]*?)(?=\\n\\S|$)`))?.[1] || '';
     if (!/Cache-Control:\s*no-store/i.test(block)) fail(`${route} must declare Cache-Control: no-store`);
   }
-  checks.push({ headers: true });
+  checks.push({ headerTemplateOnly: true });
+  // Response headers must be verified on the deployed origin separately.
 }
 
 function runSecurityMetaChecks() {

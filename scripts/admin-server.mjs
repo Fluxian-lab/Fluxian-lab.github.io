@@ -1,3 +1,4 @@
+import { editorGateway, adminHeaders } from './lib/admin-boundary.mjs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -225,7 +226,16 @@ async function publishDataModules(input){
   await api('/git/refs/heads/'+branch,{sha:commit.sha,force:false},'PATCH');
   return {sha:commit.sha};
 }
+const editorRequest=editorGateway({api,repo,branch,study,checkText,checkFile,validateEditors,snapshot});
+let ownerUntil=0;
+async function verifyOwner(){
+  if(Date.now()<ownerUntil)return;
+  const [user,info]=await Promise.all([gh('user'),gh(repo)]);
+  requireValid(user.login.toLowerCase()==='fluxian-lab'&&info.permissions?.push,'仅允许站点所有者通过 GitHub CLI 连接。');
+  ownerUntil=Date.now()+30000;
+}
 async function handle(action,input){
+  await verifyOwner();
   if(action==='gallerylist'){const {head,revision,rows}=await gallerySnapshot();return {head,revision,rows};}
   if(action==='galleryasset'){
     const current=await gallerySnapshot();
@@ -255,11 +265,7 @@ async function handle(action,input){
       ...current.files.map(f=>({type:'resource',title:f.path.split('/').pop(),detail:f.path,path:'/study-materials/'+f.path.split('/').map(encodeURIComponent).join('/')})),
     ]};
   }
-  if(action==='connect'){
-    const [user,info]=await Promise.all([gh('user'),gh(repo)]);
-    requireValid(user.login.toLowerCase()==='fluxian-lab'&&info.permissions?.push,'仅允许站点所有者通过 GitHub CLI 连接。');
-    return snapshot();
-  }
+  if(action==='connect')return snapshot();
   if(action==='markdown'){
     requireValid(typeof input.body==='string'&&input.body.length<=500000);
     return {html:micromark(input.body)};
@@ -274,18 +280,7 @@ async function handle(action,input){
     requireValid(old,'此版本没有可恢复的文件。');
     return old;
   }
-  if(action==='github'){
-    let path=input.path;const method=input.method||'GET';
-    requireValid(typeof path==='string'&&/^\/?(user$|repos\/Fluxian-lab\/Fluxian-lab\.github\.io(\/|$))/.test(path),'不允许访问该仓库以外的地址。');
-    requireValid(['GET','POST','PATCH'].includes(method),'不支持该请求方法。');
-    if(branch!=='main'){
-      path=path.replace(/\/git\/ref\/heads\/main\b/g,'/git/ref/heads/'+branch)
-        .replace(/\/git\/refs\/heads\/main\b/g,'/git/refs/heads/'+branch)
-        .replace(/([?&])sha=main\b/g,'$1sha='+branch)
-        .replace(/([?&])branch=main\b/g,'$1branch='+branch);
-    }
-    return gh(path.replace(/^\//,''),method==='GET'?undefined:input.body,method);
-  }
+  if(action==='github')return editorRequest(input);
   if(action==='data'){
     const current=await snapshot();
     return {head:current.head,data:current.data,order:current.order};
@@ -306,28 +301,28 @@ async function handle(action,input){
   throw Error('未知请求。');
 }
 export function createAdminServer(port,handler=handle){
-  const local='127.0.0.1:'+port;
   const privateHost=process.env.FLUXIAN_TAILSCALE_HOST, owner=process.env.FLUXIAN_TAILSCALE_USER;
-  return http.createServer(async(req,res)=>{
-    res.setHeader('Cache-Control','no-store');
-    res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'");
+  return http.createServer({headersTimeout:15000,requestTimeout:120000},async(req,res)=>{
+    const local='127.0.0.1:'+(port||req.socket.localPort);
+    for(const [key,value] of Object.entries(adminHeaders))res.setHeader(key,value);
     const host=req.headers.host;
     const privateAccess=privateHost&&owner&&host===privateHost&&host.endsWith('.ts.net')&&req.headers['tailscale-user-login']===owner;
     if(!(host===local&&!req.headers['x-forwarded-for']&&!req.headers['x-forwarded-host']||privateAccess)){res.writeHead(403);return res.end()}
     const path=req.url.split('?')[0];
     if(req.method==='POST'){
       res.setHeader('Content-Type','application/json; charset=utf-8');
-      if(req.headers.origin!==(privateAccess?'https://':'http://')+host||req.headers['x-fluxian']!=='1'||req.headers['content-type']!=='application/json'||!/^\/api\/[a-z]+$/.test(path)){res.writeHead(403);return res.end()}
+      if((req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||req.headers.origin!==(privateAccess?'https://':'http://')+host||req.headers['x-fluxian']!=='1'||req.headers['content-type']!=='application/json'||!/^\/api\/[a-z]+$/.test(path)){res.writeHead(403);return res.end()}
       try{
+        const max=/^\/api\/(github|publish|gallerypublish|inboxadd)$/.test(path)?128*1024*1024:4*1024*1024;
+        if(Number(req.headers['content-length'])>max){res.writeHead(413);return res.end()}
         let size=0;
         const chunks=[];
-        for await(const b of req){size+=b.length;requireValid(size<=128*1024*1024,'本次附件太多，请分批发布。');chunks.push(b)}
+        for await(const b of req){size+=b.length;requireValid(size<=max,'本次附件太多，请分批发布。');chunks.push(b)}
         const result=await handler(path.slice(5),JSON.parse(Buffer.concat(chunks).toString()));
         return res.end(JSON.stringify(result));
       }catch(e){res.statusCode=400;return res.end(JSON.stringify({error:e.message}))}
     }
+    if(req.method!=='GET'){res.writeHead(405,{Allow:'GET, POST'});return res.end()}
     if(path==='/'||path==='/admin/'||path==='/admin'){res.writeHead(302,{location:'/admin/resources/'});return res.end()}
     const file=path==='/admin/resources/'?path+'index.html':path;
     if(req.method==='GET'&&/^\/(admin\/resources\/[\w-]+\.(html|css|js)|styles\/[\w-]+\.css|assets\/brand\/favicon\.svg|assets\/fonts\/[\w/-]+\.(woff2|css))$/.test(file)){
