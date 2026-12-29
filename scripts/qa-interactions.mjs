@@ -137,6 +137,10 @@ await withPreview(async () => {
       console.log(width, 'profile, resources, topics, gallery');
       if (!prefix) {
         await go('/silicon-ashes/courses/ai-research-efficiency/01-ai-history/');
+        assert.equal(
+          await page.locator('.language-link').getAttribute('href'),
+          '/en/silicon-ashes/courses/ai-research-efficiency/',
+        );
         await page.locator('.course-prose [data-reading-tools]').waitFor();
         if (!touch) assert.ok((await page.locator('.course-prose').boundingBox()).width > 500);
         await press('[data-reading-outline] summary');

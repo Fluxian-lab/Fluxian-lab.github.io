@@ -1,4 +1,5 @@
 ---
+import { coursePaths } from '../../data/courseCatalog';
 import BrandLockup from '../BrandLockup.astro';
 import HeaderTools from '../HeaderTools.astro';
 import type { SiliconEmbersNavCopy } from '../../data/siliconEmbersHome';
@@ -12,6 +13,13 @@ const isZh = copy.switchLabel === 'EN';
 
 const normalizePath = (path: string) => (path.endsWith('/') ? path : `${path}/`);
 const currentPath = normalizePath(Astro.url.pathname);
+// A Chinese-only lesson has an English course overview, but no translation of that lesson.
+const overview = isZh && currentPath.startsWith(coursePaths.zh + '/') && currentPath !== coursePaths.zh + '/';
+const switchLabel = overview
+  ? '课程英文概览 · English course overview'
+  : isZh
+    ? '切换至英文 · English'
+    : 'Switch to Chinese · 中文';
 const homePath = normalizePath(copy.homeHref);
 const isHome = currentPath === homePath;
 const isActive = (href: string) => {
@@ -45,9 +53,9 @@ const isActive = (href: string) => {
   <HeaderTools lang={isZh ? 'zh' : 'en'}>
     <a
       class="language-link"
-      href={copy.switchHref}
-      aria-label={isZh ? '切换至英文 · English' : 'Switch to Chinese · 中文'}
-      hreflang={isZh ? 'en' : 'zh'}
+      href={overview ? coursePaths.en + '/' : copy.switchHref}
+      aria-label={switchLabel}
+      title={switchLabel}
       data-lang={isZh ? 'en' : 'zh'}>{copy.switchLabel}</a
     >
   </HeaderTools>
