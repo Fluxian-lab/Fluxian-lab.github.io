@@ -405,7 +405,18 @@ async function checkEmberAnimationHotPath(browser) {
     const resumedFrames = await waitForMinimumFrameCount();
     if (resumedFrames < 2) fail('ember canvas does not resume after returning onscreen');
 
+    // Chromium can acknowledge emulateMedia before dispatching the media change.
+    // Wait for the actual mode switch before measuring the idle window. The
+    // transition draws one static frame. Any subsequent drawing must still fail.
+    await probePage.evaluate(() => {
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      window.__emberReductionApplied = false;
+      motion.addEventListener('change', (event) => {
+        window.__emberReductionApplied = event.matches;
+      }, { once: true });
+    });
     await probePage.emulateMedia({ reducedMotion: 'reduce' });
+    await probePage.waitForFunction(() => window.__emberReductionApplied, undefined, { timeout: 4000 });
     if (!(await waitForCanvasIdle())) fail('reduced-motion ember canvas did not become idle');
     const reducedMotionFrames = await sampleFrameCount();
     if (reducedMotionFrames !== 0) fail(`reduced-motion ember canvas drew ${reducedMotionFrames} continuing frames`);
