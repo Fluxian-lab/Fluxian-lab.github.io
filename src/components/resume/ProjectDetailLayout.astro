@@ -40,6 +40,7 @@ const { variant } = Astro.props;
     top: 84px;
     display: grid;
     gap: 4px;
+    counter-reset: chapter;
     border-block: 0;
     border-inline-start: 1px solid var(--line);
     padding: 0 var(--space-3);
@@ -47,6 +48,8 @@ const { variant } = Astro.props;
 
   .project-detail-layout > :global(.case-nav a) {
     min-height: var(--control-height);
+    counter-increment: chapter;
+    color: var(--muted);
   }
 
   [data-project-template='research'] :global(.case-index section),
@@ -64,6 +67,24 @@ const { variant } = Astro.props;
     margin-block: var(--space-3);
   }
 
+  .project-detail-layout > :global(.case-nav a:is(:hover, [aria-current])) {
+    color: var(--accent);
+  }
+  .project-detail-content :global(.case-index p) {
+    line-height: 1.88;
+    color: color-mix(in srgb, var(--primary) 76%, var(--muted));
+  }
+  .project-detail-content :global(.case-index section:target h2) {
+    color: var(--secondary);
+  }
+  @media (min-width: 901px) {
+    .project-detail-layout > :global(.case-nav a)::after {
+      content: counter(chapter, decimal-leading-zero);
+      order: -1;
+      margin-inline-end: 12px;
+      font: 0.76rem/1.4 var(--font-mono);
+    }
+  }
   @media (max-width: 900px) {
     .project-detail-layout {
       grid-template-columns: minmax(0, 1fr);
@@ -71,14 +92,16 @@ const { variant } = Astro.props;
     }
 
     .project-detail-layout > :global(.case-nav) {
-      position: static;
       grid-column: 1;
       grid-row: 1;
       display: flex;
-      flex-wrap: wrap;
+      flex-flow: row nowrap;
+      overflow: auto hidden;
+      min-width: 0;
       border-inline-start: 0;
       border-block: 1px solid var(--line);
-      padding: var(--space-2) 0;
+      padding: 2px 0;
+      gap: 16px;
     }
 
     .project-detail-content {

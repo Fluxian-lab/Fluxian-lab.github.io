@@ -145,6 +145,12 @@ const isZh = lang === 'zh';
     font-size: max(16px, 1rem);
     outline-offset: 0;
   }
+  .command-bar input:focus-visible {
+    outline: none;
+  }
+  .command-bar:focus-within {
+    box-shadow: 0 1px var(--accent);
+  }
   input::placeholder {
     color: var(--muted);
     opacity: 1;
@@ -191,6 +197,22 @@ const isZh = lang === 'zh';
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+  }
+  .command-results :global(section[role='group']) {
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  .command-results :global(section + section) {
+    margin-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .command-results :global(mark) {
+    color: var(--ember-strong);
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
   }
   .command-results :global(.command-item) {
     display: flex;
@@ -244,7 +266,8 @@ const isZh = lang === 'zh';
     line-height: 1.5;
   }
   .command-results :global(.command-group-title) {
-    margin: 12px 6px 4px;
+    margin: 12px 8px 4px;
+    letter-spacing: 0.05em;
     color: var(--muted);
     font-size: 0.82rem;
     font-weight: 550;
@@ -267,6 +290,22 @@ const isZh = lang === 'zh';
     .command-bar {
       padding-bottom: 0;
       gap: 4px;
+    }
+    .command-results :global(section[role='group']) {
+      padding: 0;
+      margin: 0;
+      min-width: 0;
+    }
+    .command-results :global(section + section) {
+      margin-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+    .command-results :global(mark) {
+      color: var(--ember-strong);
+      background: none;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-thickness: 1px;
     }
     .command-results :global(.command-item) {
       padding: 9px 8px;

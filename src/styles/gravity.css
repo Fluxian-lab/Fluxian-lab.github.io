@@ -188,8 +188,7 @@ html:is([data-motion='off'], [data-motion='simple']) .gravity-background {
 
 /* The shared phase clock lights the accretion region without moving or replacing it. */
 html[data-phase-active='dark'] .gravity-background :is(.disc-back, .disc-front) {
-  filter: brightness(calc(1 + var(--phase-energy, 0) * 0.7))
-    saturate(calc(1 + var(--phase-energy, 0) * 0.4));
+  filter: brightness(calc(1 + var(--phase-energy, 0) * 0.7)) saturate(calc(1 + var(--phase-energy, 0) * 0.4));
 }
 
 html[data-phase-active='dark'] .gravity-background .photon-ring {
@@ -201,4 +200,144 @@ html[data-phase-active='dark'] .gravity-background .photon-ring {
 html[data-phase-active='light'] .gravity-background .ember-stage::before,
 html[data-phase-active='light'] .gravity-background .ember-stage::after {
   opacity: var(--glacier-veil, 0.18);
+}
+
+/* The same scene stays mounted across routes. Keep the luminous disc inside
+   the space between columns and dim it behind long-form reading surfaces. */
+@media screen {
+  .gravity-background .ember-stage {
+    transition: opacity 260ms ease;
+  }
+  .gravity-background:not([data-gravity-profile='home']) .ember-stage {
+    opacity: 0.16;
+  }
+  @media (min-width: 901px) {
+    .gravity-background[data-gravity-profile='home'] .black-hole-scene {
+      mask-image: linear-gradient(
+        90deg,
+        transparent calc(50% - min(22vw, 300px)),
+        black calc(50% - min(12vw, 170px)),
+        black calc(50% + min(8vw, 118px)),
+        transparent calc(50% + min(13.2vw, 192px))
+      );
+    }
+  }
+  @media (max-width: 900px) {
+    body:has(.editorial-home[data-cover-away]) .gravity-background .ember-stage {
+      opacity: 0.13;
+    }
+  }
+  @media (max-height: 599px) and (max-width: 900px), (max-width: 900px) and (min-aspect-ratio: 4/5) {
+    .gravity-background[data-gravity-profile='home'] .ember-stage {
+      opacity: 0.16;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gravity-background .ember-stage {
+      transition: none;
+    }
+  }
+}
+/* Etched bands share the geometry and occlusion of the two original SVG planes. */
+.gravity-background .black-hole-scene .disc-etch {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 131.95%;
+  height: auto;
+  max-width: none;
+  display: none;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  pointer-events: none;
+}
+.gravity-background[data-gravity-profile='home'] .black-hole-scene .disc-etch {
+  display: block;
+}
+html:not([data-theme='dark']) .gravity-background .disc-etch {
+  filter: grayscale(1) invert(0.92) sepia(0.88) saturate(2.25) hue-rotate(166deg) brightness(0.94);
+}
+.gravity-background .black-hole-scene :is(.depth-front, .depth-rear) {
+  rotate: var(--orbit-bank, 0deg);
+  transition: rotate 420ms var(--fx-ease);
+}
+.gravity-background .black-hole-scene .disc-etch {
+  opacity: 0.9;
+}
+.gravity-background .black-hole-scene .depth-rear .disc-back:has(+ .disc-etch) {
+  opacity: 0.28;
+}
+@media (max-width: 720px) {
+  .gravity-background .black-hole-scene .disc-etch {
+    width: 115.46%;
+  }
+  .gravity-background[data-gravity-profile='home'] .black-hole-scene .depth-rear .disc-etch {
+    width: 131.95%;
+  }
+}
+@media screen {
+  html[data-orbit-view],
+  html[data-orbit-view] body {
+    overflow: hidden;
+  }
+  html[data-orbit-view] body .gravity-background[data-gravity-profile='home'],
+  html[data-orbit-view] body .gravity-background[data-gravity-profile='home'] .ember-stage {
+    mask-image: none;
+    opacity: 1;
+  }
+  html[data-orbit-view] .gravity-background .ember-stage::after,
+  html[data-orbit-view] .gravity-background .ember-stage::before {
+    opacity: 0.26;
+  }
+  html[data-orbit-view] .gravity-background[data-gravity-profile='home'] .black-hole-scene {
+    mask-image: none;
+    scale: var(--orbit-grow, 2);
+    transform-origin: 0 0;
+  }
+  html[data-orbit-view]
+    body
+    :is(.editorial-identity, .editorial-content, .sa-nav, .sa-footer, .back-to-top, .section-dial) {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  html[data-orbit-view] .gravity-background :is(.depth-rear, .depth-front) {
+    transition: rotate 100ms linear;
+  }
+  html[data-orbit-view] .gravity-background .black-hole-scene .disc-etch {
+    width: 131.95%;
+  }
+  html[data-orbit-view] .gravity-background .black-hole-scene .accretion-disc {
+    width: 128%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion='off']) .gravity-background[data-gravity-profile='home'] .black-hole-scene {
+      transform-origin: 0 0;
+      transition: scale 940ms cubic-bezier(0.15, 0.85, 0.23, 1);
+    }
+    html:not([data-motion='off']) .gravity-background[data-gravity-profile='home'] .disc-etch {
+      animation: disc-breathe 7s ease-in-out infinite alternate;
+    }
+    @keyframes disc-breathe {
+      from {
+        opacity: 0.78;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gravity-background .black-hole-scene :is(.depth-rear, .depth-front) {
+      transition: none;
+    }
+  }
+}
+
+@media (max-width: 900px) and (min-height: 600px) and (max-aspect-ratio: 4/5) {
+  body:not(:has(.editorial-home[data-cover-away])) .gravity-background[data-gravity-profile='home'] .ember-stage {
+    opacity: 1;
+  }
+  html[data-theme='dark'] .gravity-background[data-gravity-profile='home'] .black-hole-scene .disc-etch {
+    filter: brightness(1.2);
+    opacity: 1;
+  }
 }

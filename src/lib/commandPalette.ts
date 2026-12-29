@@ -26,6 +26,29 @@ function rank(item: SearchItem, tokens: string[], query: string) {
   return score;
 }
 
+// Build the highlights from text nodes so punctuation and user queries stay literal.
+function highlight(node: HTMLElement, value: string, tokens: string[]) {
+  const source = value.toLowerCase();
+  if (!tokens.length || source.length !== value.length) {
+    node.textContent = value;
+    return;
+  }
+  let cursor = 0;
+  while (cursor < source.length) {
+    const hit = tokens
+      .filter(Boolean)
+      .map((token) => ({ token, index: source.indexOf(token, cursor) }))
+      .filter((match) => match.index >= 0)
+      .sort((a, b) => a.index - b.index || b.token.length - a.token.length)[0];
+    if (!hit) break;
+    const mark = document.createElement('mark');
+    mark.textContent = value.slice(hit.index, hit.index + hit.token.length);
+    node.append(value.slice(cursor, hit.index), mark);
+    cursor = hit.index + hit.token.length;
+  }
+  node.append(value.slice(cursor));
+}
+
 mountOnPage((signal) => {
   const dialog = document.querySelector<HTMLDialogElement>('#fluxian-command');
   if (dialog) initializePalette(dialog, signal);
@@ -156,7 +179,7 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
         if (node instanceof HTMLAnchorElement) node.href = item.href;
         if (node instanceof HTMLButtonElement) node.type = 'button';
         const title = document.createElement('span');
-        title.textContent = item.title;
+        highlight(title, item.title, tokens);
         const copy = document.createElement('span');
         copy.className = 'command-copy';
         copy.append(title);
@@ -168,7 +191,7 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
             (token) => !normalize(item.title).includes(token) && normalize(detail).includes(token),
           );
           const start = match ? Math.max(0, normalize(detail).indexOf(match) - 12) : 0;
-          description.textContent = start ? '…' + detail.slice(start) : detail;
+          highlight(description, start ? '…' + detail.slice(start) : detail, tokens);
           copy.append(description);
         }
         node.append(copy);

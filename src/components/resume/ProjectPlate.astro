@@ -1,0 +1,249 @@
+---
+/** Decorative subject studies. No project screenshots, measurements or experimental data. */
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+const hatch = `etch-${id}`;
+const shade = `url(#${hatch})`;
+const steps = (count: number) => Array.from({ length: count }, (_, index) => index);
+---
+
+<svg
+  class="plate"
+  viewBox="0 0 180 142"
+  width="180"
+  height="142"
+  aria-hidden="true"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.35"
+  stroke-linejoin="round"
+  stroke-linecap="round"
+>
+  <defs>
+    <pattern id={hatch} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(33)">
+      <path d="M0 0V3" stroke-width="1.5"></path>
+    </pattern>
+  </defs>
+
+  {
+    id === 'bioisosteres' && (
+      <>
+        <g class="guide">
+          <ellipse cx="90" cy="72" rx="83" ry="28" transform="rotate(-21 90 72)" />
+          <circle cx="90" cy="72" r="57" stroke-dasharray="1 4" />
+          <path d="M90 6V138M18 72H162M32 98L150 46" stroke-dasharray="5 4" />
+          <path d="M34 34h8m-4-4v8m87 69h10m-5-5v10" />
+        </g>
+        <g class="float">
+          <path d="M49 54L85 31L126 48L131 88L95 111L54 94Z" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.2" />
+          <ellipse cx="90" cy="71" rx="29" ry="26" transform="rotate(22 90 71)" stroke-width="1.8" />
+          <path
+            d="M49 54L17 40m5 9-5-9 10-2M126 48l31-22-11 1m11-1-4 10M95 111l2 24m-7-9 7 9 6-10"
+            stroke-width="2.1"
+          />
+          {[
+            [49, 54],
+            [85, 31],
+            [126, 48],
+            [131, 88],
+            [95, 111],
+            [54, 94],
+          ].map(([x, y]) => (
+            <g transform={`translate(${x} ${y})`}>
+              <circle r="8" fill="var(--bg)" />
+              <path d="M-7 0A7 7 0 0 0 7 0A10 10 0 0 1-7 0" stroke="none" fill="currentColor" />
+              <path d="M-7 -3A7 7 0 0 0 7 0A7 7 0 0 1-7 -3" fill={shade} stroke="none" />
+              <circle cx="-2.5" cy="-3" r="1.4" fill="var(--ink)" stroke="none" />
+            </g>
+          ))}
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'cellulose-cof' && (
+      <>
+        <g class="guide">
+          <path d="M13 97L167 44M25 25V91M155 56V113M90 5V137" stroke-dasharray="4 4" />
+          <path d="M26 101l62 28 68-26m-5 14h10m-5-5v10M17 26h10m-5-5v10" />
+        </g>
+        <defs>
+          <>
+            <g id="cof-cell">
+              {' '}
+              <path d="M0-24l21 12v24L0 24l-21-12v-24Z" fill-rule="evenodd" />
+              <path
+                d="M0-23l20 11.5v23L0 23l-20-11.5v-23ZM0-17l15 8.5v17L0 17l-15-8.5v-17Z"
+                fill-rule="evenodd"
+                fill={shade}
+                stroke-width=".9"
+              />
+              <path d="M0-16l14 8V8L0 16l-14-8V-8Z" stroke="var(--ink)" stroke-width="1" />
+              <circle cy="-24" r="2.8" fill="var(--ink)" />
+              <circle cy="24" r="2.8" fill="var(--ink)" />
+            </g>
+            <g id="cof-sheet">
+              {[
+                [0, 0],
+                [-42, 0],
+                [42, 0],
+                [-21, 36],
+                [21, 36],
+                [-21, -36],
+                [21, -36],
+              ].map(([x, y]) => (
+                <use href="#cof-cell" x={x} y={y} />
+              ))}
+            </g>
+          </>
+        </defs>
+        {[36, 18, 0].map((offset) => (
+          <g transform={`translate(90 ${53 + offset}) scale(1 .63)`}>
+            <g class:list={{ float: offset === 0 }} stroke-width="2.2" fill="var(--bg)">
+              <use href="#cof-sheet" />
+            </g>
+          </g>
+        ))}
+      </>
+    )
+  }
+  {
+    id === 'engiflow' && (
+      <>
+        <g class="guide">
+          <ellipse cx="90" cy="72" rx="85" ry="34" transform="rotate(-21 90 72)" />
+          <ellipse cx="90" cy="72" rx="85" ry="34" transform="rotate(21 90 72)" stroke-dasharray="3 4" />
+          <path d="M90 4v134M8 72h164M139 19h10m-5-5v10M22 108h10m-5-5v10" />
+        </g>
+        <path d="M31 51L90 19L149 51V95L90 125L31 95ZM31 51L149 95M31 95L149 51M90 19V125" stroke-dasharray="4 4" />
+        <path d="M31 51L90 19L149 51L90 73L31 95L90 125L149 95" stroke="var(--ink)" />
+        {[
+          [31, 51],
+          [90, 19],
+          [149, 51],
+          [31, 95],
+          [90, 125],
+          [149, 95],
+          [90, 73],
+        ].map(([x, y]) => (
+          <g transform={`translate(${x} ${y}) scale(${x === 90 && y === 73 ? 1.85 : 1})`}>
+            <g class:list={{ float: y === 73 }} fill="var(--bg)">
+              <path d="M0-12l12 6V6L0 12l-12-6V-6Z" />
+              <path d="M-12-6L0 0V12L-12 6Z" fill={shade} />
+              <path d="M0 0L12-6V6L0 12Z" fill="currentColor" fill-opacity=".4" />
+              <path d="M-11-6L0-11L11-6L0 0Z" stroke="var(--ink)" stroke-width="1" />
+            </g>
+          </g>
+        ))}
+      </>
+    )
+  }
+  {
+    id === 'chemexam' && (
+      <>
+        <g class="guide">
+          <circle cx="90" cy="71" r="60" stroke-dasharray="1 4" />
+          <path d="M14 72h152M90 6V136M146 25h10m-5-5v10M21 106h8m-4-4v8" />
+        </g>
+        <g fill="var(--bg)">
+          <path d="M27 36L102 10L136 105L60 131Z" />
+          <path d="M27 36L102 10L136 105L60 131Z" fill={shade} />
+          <path d="M45 22L125 15L134 119L54 126Z" />
+        </g>
+        <g transform="rotate(10 95 72)">
+          <g class="float">
+            <path d="M58 18H123L139 34V123H58Z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.8" />
+            <path d="M123 18V34H139Z" fill={shade} />
+            <path d="M70 33h30m-30 5h41M70 48h56M70 95h40m-40 6h57m-57 6h57m-57 6h29" />
+            <g stroke="var(--ink)" stroke-width="1.6">
+              <path d="M80 64l12-7 12 7v14l-12 7-12-7ZM104 64l12-7 8 5M80 78l-10 6" />
+              <circle cx="92" cy="71" r="8" />
+            </g>
+          </g>
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'wood-architecture' && (
+      <>
+        <g class="guide">
+          <path d="M7 93l95 44M76 137l97-46M86 3V137M23 31v79m134-79v79M14 52L115 7" stroke-dasharray="4 3" />
+          <path d="M145 23h10m-5-5v10M10 112h10m-5-5v10" />
+        </g>
+        <path d="M12 88l76-33 79 33-80 37Z" fill="var(--bg)" />
+        <path d="M12 88v6l75 37 80-37v-6l-80 37Z" fill={shade} />
+        <path d="M32 88V52L94 24L146 51V88L87 116Z" fill="var(--bg)" />
+        <path d="M32 88V52L87 80V116Z" fill={shade} />
+        {steps(7).map((n) => (
+          <path d={`M${87 + n * 9.8} ${78 - n * 4.6}v36`} stroke-width={n % 3 === 0 ? 2.6 : 1} />
+        ))}
+        <path
+          d="M32 49v39l55 28 59-28V48M87 110l59-28M87 86l59-28M87 86L32 59M61 102V65M32 80l55 28"
+          stroke="var(--ink)"
+        />
+        <g class="float">
+          <path d="M15 48L46 28L118 9L166 45L88 80Z" fill="var(--bg)" />
+          <path d="M15 48L89 15L118 9L46 28Z" fill={shade} />
+          <path d="M46 28L118 9L166 45L88 80Z" fill="var(--bg)" />
+          {steps(15).map((n) => (
+            <path d={`M${46 + n * 4.8} ${28 - n * 1.26}L${88 + n * 5.2} ${80 - n * 2.33}`} stroke-width=".95" />
+          ))}
+          <path d="M15 48L46 28L88 80L166 45M15 48L88 80M46 28L118 9" stroke-width="2" stroke="var(--ink)" />
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'momo' && (
+      <>
+        <g class="guide">
+          <path d="M8 87l100 47M42 70l102 48M173 85l-105 49M119 66L17 111M90 5v131" stroke-dasharray="4 3" />
+          <path d="M144 30h10m-5-5v10M28 37h10m-5-5v10" />
+        </g>
+        <path d="M26 91l67-30 65 30-68 33Z" fill={shade} />
+        <ellipse cx="90" cy="93" rx="36" ry="15" fill="var(--bg)" />
+        <g class="float">
+          <path d="M44 58C45 79 60 104 90 104S135 79 136 58Z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.8" />
+          {steps(7).map((n) => (
+            <path d={`M${44 + n * 15.33} 58Q${53 + n * 12.3} 104 90 104`} stroke-width="1" />
+          ))}
+          {steps(5).map((n) => (
+            <path
+              d={`M${44 + n * n * 1.1} ${58 + n * 9}a${46 - n * n * 1.1} ${14 - n * 1.3} 0 0 0 ${92 - n * n * 2.2} 0`}
+              stroke-width="1"
+            />
+          ))}
+          <ellipse cx="90" cy="58" rx="46" ry="15" fill="var(--bg)" stroke="var(--ink)" stroke-width="2" />
+          <ellipse cx="90" cy="58" rx="40" ry="11" fill={shade} />
+          <ellipse cx="90" cy="62" rx="31" ry="7" fill="var(--bg)" />
+          <path d="M51 41L143 11l1 3-93 28ZM55 45L150 24l.5 3-95 19Z" fill="var(--ink)" />
+        </g>
+      </>
+    )
+  }
+</svg>
+
+<style>
+  .plate {
+    display: block;
+    width: 100%;
+    height: auto;
+    color: var(--accent);
+    pointer-events: none;
+  }
+
+  .guide {
+    opacity: 0.62;
+    stroke-width: 0.9;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .float {
+      transform: translateY(var(--plate-lift, 0));
+      transition: transform 360ms cubic-bezier(0.2, 0.65, 0.25, 1);
+    }
+  }
+</style>

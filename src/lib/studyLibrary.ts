@@ -14,11 +14,10 @@ mountOnPage((signal) => {
   const empty = library.querySelector<HTMLElement>('[data-study-empty]');
   const emptyText = empty?.querySelector('span');
   const defaultEmpty = emptyText?.textContent ?? '';
-  const heading = library.querySelector<HTMLElement>('.file-table-head');
-  const strip = library.querySelector<HTMLElement>('.practice-links');
+  const resetButton = library.querySelector<HTMLButtonElement>('[data-study-reset]');
+  const volumes = library.querySelectorAll<HTMLElement>('.study-volume');
   const rows = [...library.querySelectorAll<HTMLElement>('[data-study-file]')];
   const courses = [...library.querySelectorAll<HTMLElement>('[data-course-link]')];
-  const buttons = library.querySelectorAll<HTMLButtonElement>('button[data-subject]');
   const zh = library.dataset.lang === 'zh';
   const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
   const termsByItem = new Map(
@@ -84,7 +83,6 @@ mountOnPage((signal) => {
         !includesTerms(course);
       if (!course.hidden) lectures++;
     }
-    if (strip) strip.hidden = !lectures;
     let matches = 0;
     let favorites = 0;
     for (const row of rows) {
@@ -103,7 +101,11 @@ mountOnPage((signal) => {
       parts.push(zh ? `${lectures} 门随讲随练` : `${lectures} practice ${lectures === 1 ? 'course' : 'courses'}`);
     if (matches || !lectures) parts.push(zh ? `${matches} 份资料` : `${matches} ${matches === 1 ? 'file' : 'files'}`);
     count.textContent = parts.join(' · ');
-    if (heading) heading.hidden = !matches;
+    for (const volume of volumes) {
+      volume.hidden = !volume.querySelector('[data-study-file]:not([hidden]), [data-course-link]:not([hidden])');
+    }
+    if (resetButton)
+      resetButton.hidden = !terms.length && subject.value === '*' && format.value === '*' && !onlySaved && !subfolder;
     if (empty) empty.hidden = matches + lectures > 0;
     if (emptyText)
       emptyText.textContent =
@@ -115,7 +117,6 @@ mountOnPage((signal) => {
     saved.setAttribute('aria-pressed', String(onlySaved));
     share.disabled = onlySaved;
     share.title = onlySaved ? (zh ? '收藏仅保存在本机' : 'Favorites are local to this device') : '';
-    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.subject === subject.value));
     if (!sync) return;
     const url = filterUrl(new URL(location.href));
     if (url.href !== location.href) history.replaceState(history.state, '', url);
@@ -148,18 +149,6 @@ mountOnPage((signal) => {
     if (folder) folder.value = '*';
     update();
   };
-  for (const button of buttons) {
-    button.addEventListener(
-      'click',
-      () => {
-        subject.value = button.dataset.subject ?? '*';
-        changeSubject();
-        const top = count.getBoundingClientRect().top;
-        if (top < 90) count.scrollIntoView({ block: 'start' });
-      },
-      { signal },
-    );
-  }
   query.addEventListener(
     'input',
     (e) => {

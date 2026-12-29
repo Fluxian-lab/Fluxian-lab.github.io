@@ -1,7 +1,7 @@
 // One scroll handler in SiteNavigationRuntime drives all the local chapter lists.
 export function sectionNavigation(signal: AbortSignal) {
   const nav = document.querySelector<HTMLElement>(
-    '.editorial-home .section-links, .profile-hero .section-nav, .project-detail-layout > .case-nav, .case-sections > .case-toc',
+    '.editorial-home .section-links, .profile-hero .section-nav, .project-detail-layout > .case-nav, .case-sections > .case-toc, .evidence-archive .category-links',
   );
   if (!nav) return;
   const entries = Array.from(nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')).flatMap((link) => {
@@ -29,9 +29,16 @@ export function sectionNavigation(signal: AbortSignal) {
       const current = entries.findIndex(({ link }) => link === event.target);
       if (current < 0) return;
       const last = entries.length - 1;
+      const vertical = !!home && innerWidth > 900;
       const next = new Map([
         ['ArrowLeft', Math.max(0, current - 1)],
         ['ArrowRight', Math.min(last, current + 1)],
+        ...(vertical
+          ? ([
+              ['ArrowUp', Math.max(0, current - 1)],
+              ['ArrowDown', Math.min(last, current + 1)],
+            ] as const)
+          : []),
         ['Home', 0],
         ['End', last],
       ]).get(event.key);
@@ -47,7 +54,7 @@ export function sectionNavigation(signal: AbortSignal) {
 
   return (scroll: number, headerHeight: number) => {
     const phone = innerWidth <= 900;
-    const horizontal = phone || nav.classList.contains('case-toc');
+    const horizontal = phone || nav.matches('.case-toc, .category-links');
     const line = Math.max(Math.min(220, innerHeight * 0.24), headerHeight + (horizontal ? 76 : 26));
     const width = nav.clientWidth;
     const docked = phone && dock && dock.getBoundingClientRect().top <= 8;
@@ -65,6 +72,7 @@ export function sectionNavigation(signal: AbortSignal) {
       );
       index = anchored >= 0 ? anchored : entries.length - 1;
     }
+    home?.toggleAttribute('data-cover-away', scroll > 42);
     home?.toggleAttribute('data-reading', scroll > innerHeight * 0.35);
     dock?.toggleAttribute('data-docked', Boolean(docked));
     if (index === active && previousWidth === width) return;

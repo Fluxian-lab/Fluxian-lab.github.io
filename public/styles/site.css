@@ -3,15 +3,15 @@
 
 /* src/styles/global.css */
 :root {
-  --bg: #f1f4f7;
-  --paper: #fafcfe;
-  --ink: #202c38;
-  --muted: #586a7b;
-  --primary: #202c38;
-  --secondary: #3c627e;
-  --accent: #3c627e;
+  --bg: #e1edf6;
+  --paper: #f0f8ff;
+  --ink: #1c354c;
+  --muted: #40596c;
+  --primary: #1c354c;
+  --secondary: #315e7c;
+  --accent: #315e7c;
   --accent-soft: rgba(60, 98, 126, 0.09);
-  --line: #cdd6df;
+  --line: #b5cadb;
   --green: #387561;
   --border: var(--line);
   --surface: var(--paper);
@@ -48,7 +48,8 @@
   --brand-glass: rgba(250, 252, 254, 0.65);
   --brand-glass-strong: rgba(250, 252, 254, 0.94);
   --brand-header-bg: color-mix(in srgb, var(--bg) 45%, transparent);
-  --brand-background: linear-gradient(145deg, #f6f8fa, #f1f4f7 52%, #e9eef3);
+  --brand-background:
+    radial-gradient(ellipse at 72% 18%, #c4dced, transparent 56%), linear-gradient(145deg, #f0f8ff, #e1edf6 52%, #d1e5f4);
   --brand-modal: rgba(250, 252, 254, 0.94);
   --brand-card: rgba(250, 252, 254, 0.65);
   --brand-masthead-height: 64px;
@@ -112,7 +113,7 @@
   box-sizing: border-box;
 }
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 body {
@@ -128,6 +129,10 @@ body {
   transition:
     background-color 0.3s,
     color 0.3s;
+}
+
+:root[lang^='zh'] body {
+  line-height: 1.8;
 }
 
 :root[data-theme='dark'] body,
@@ -181,16 +186,7 @@ img {
   }
 }
 
-/* Images in dark mode */
-[data-theme='dark'] .cert-card img,
-[data-theme='dark'] img[src*='.jpg'],
-[data-theme='dark'] img[src*='.png'] {
-  opacity: 0.85;
-  transition: opacity 0.3s;
-}
-[data-theme='dark'] .cert-card img:hover {
-  opacity: 1;
-}
+/* Original photography and evidence images retain their colors in both themes. */
 
 .container {
   width: min(var(--max), calc(100% - var(--site-gutter) * 2));
@@ -245,7 +241,7 @@ section {
 .card:hover {
   border-color: color-mix(in srgb, var(--accent) 38%, transparent);
   box-shadow: var(--shadow-strong);
-  transform: translateY(-2px);
+  transform: none;
 }
 .card *,
 .project-card *,
@@ -299,7 +295,7 @@ section {
   box-shadow: none;
 }
 .btn:active {
-  transform: scale(0.985);
+  transform: none;
 }
 
 :root[data-theme='dark'] .btn,
@@ -1578,6 +1574,28 @@ html[data-reading-size='large'] :is(.article-page .prose, .course-prose) {
   }
 }
 
+/* Mobile release guard: keep the shared frame inside notches in either
+   landscape orientation without changing its ordinary portrait alignment. */
+@media screen and (max-width: 900px) {
+  :root {
+    --site-gutter: max(clamp(16px, 4vw, 28px), calc(env(safe-area-inset-left, 0px) + 8px), calc(env(safe-area-inset-right, 0px) + 8px));
+  }
+
+  :is(.prose, .course-prose, .project-detail-content) :is(pre, .katex-display, .mermaid) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+/* Keep normal scrolling on touch devices; fixed body backgrounds cause
+   unnecessary repainting on mobile Safari. The gravity scene stays fixed. */
+@media screen and (hover: none) and (pointer: coarse) {
+  body {
+    background-attachment: scroll;
+  }
+}
+
 
 /* src/styles/fluxian-design.css */
 /* FLUXIAN Design System — shared brand primitives. */
@@ -2037,5 +2055,79 @@ html[data-motion='off']::view-transition-new(*) {
 
 .fx-footer .footer-note {
   text-align: center;
+}
+
+/* The active theme transition is a separate, non-interactive environment layer. */
+.phase-shift-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.phase-shift-layer[hidden] {
+  display: none;
+}
+
+.phase-shift-layer canvas[hidden] {
+  display: none;
+}
+
+.phase-shift-layer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.phase-shift-layer[data-phase-mode='fallback'] {
+  background: radial-gradient(
+    circle at var(--phase-x) var(--phase-y),
+    transparent max(0px, calc(var(--phase-radius) - var(--phase-width))),
+    var(--phase-color) var(--phase-radius),
+    transparent calc(var(--phase-radius) + var(--phase-width))
+  ),
+  linear-gradient(110deg, transparent calc(var(--phase-sweep) - 24%), var(--phase-wind) var(--phase-sweep), transparent calc(var(--phase-sweep) + 24%));
+}
+
+/* The live UI changes its paired palette atomically. Only the atmosphere
+   performs the extended phase transition; no old text on a new background. */
+html[data-phase-active] body,
+html[data-phase-active] :is(.fx-action, .btn, .sa-control, .fx-masthead a, .fx-footer a, .fx-theme-toggle) {
+  transition: none;
+}
+
+html[data-phase-active] [data-fuzzy-text] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .phase-shift-layer {
+    display: none !important;
+  }
+}
+
+/* Cold phase: a paired steel-blue palette lifts gently into the unchanged
+   Glacier palette. No full-screen white layer, filter or DOM snapshots.
+   Keep dark text on a sufficiently light intermediate surface. */
+html[data-phase-active='light']:not([data-theme='dark']) {
+  --glacier-lift: 0%;
+  --bg: color-mix(in srgb, #92a5b5, #e1edf6 var(--glacier-lift));
+  --paper: color-mix(in srgb, #a1b3c1, #f0f8ff var(--glacier-lift));
+  --ink: color-mix(in srgb, #13283a, #1c354c var(--glacier-lift));
+  --primary: var(--ink);
+  --muted: color-mix(in srgb, #20394b, #40596c var(--glacier-lift));
+  --secondary: color-mix(in srgb, #19384e, #315e7c var(--glacier-lift));
+  --accent: var(--secondary);
+  --line: color-mix(in srgb, #6b8295, #b5cadb var(--glacier-lift));
+  --surface-strong: color-mix(in srgb, #a0b1bf, #e4ebf1 var(--glacier-lift));
+  --brand-secondary-bg: var(--surface-strong);
+  --brand-background:
+    radial-gradient(ellipse at 72% 18%, color-mix(in srgb, #8198ac, #c4dced var(--glacier-lift)), transparent 56%),
+    linear-gradient(145deg, var(--paper), var(--bg) 52%, color-mix(in srgb, #8da3b5, #d1e5f4 var(--glacier-lift)));
+  --brand-glass: color-mix(in srgb, rgba(157, 176, 191, 0.65), rgba(250, 252, 254, 0.65) var(--glacier-lift));
+  --brand-glass-strong: color-mix(in srgb, rgba(157, 176, 191, 0.94), rgba(250, 252, 254, 0.94) var(--glacier-lift));
+  --brand-card: var(--brand-glass);
+  --brand-modal: var(--brand-glass-strong);
 }
 

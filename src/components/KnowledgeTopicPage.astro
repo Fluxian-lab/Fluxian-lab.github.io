@@ -1,4 +1,5 @@
 ---
+import TopicGlyph from './TopicGlyph.astro';
 import { knowledgeTopics, topicEntries, topicPath, type Topic } from '../lib/knowledgeTopics';
 import type { SiteLang } from '../lib/siteRoutes';
 import SiliconEmbersLayout from '../layouts/SiliconEmbersLayout.astro';
@@ -50,7 +51,7 @@ const catalog = topic
   <section class="topic-page">
     {topic && <a href={prefix + '/topics/'}>{zh ? '← 全部主题' : '← All topics'}</a>}
     <header>
-      <h1>{title}</h1>
+      <h1>{topic && <TopicGlyph id={topic.id} />}{title}</h1>
       {
         populated.length > 1 && (
           <nav aria-label={zh ? '主题目录' : 'On this page'}>
@@ -87,6 +88,7 @@ const catalog = topic
             .map((item) => (
               <li>
                 <a href={topicPath(item.id, lang)}>
+                  <TopicGlyph id={item.id} />
                   <span>{item[lang]}</span>
                   <small>{item.summary}</small>
                 </a>
@@ -100,7 +102,7 @@ const catalog = topic
 
 <style>
   .topic-page {
-    max-width: 960px;
+    max-width: 1080px;
     margin-inline: auto;
     padding-block: var(--space-section);
   }
@@ -193,7 +195,40 @@ const catalog = topic
     scroll-margin-block-start: 12px;
   }
 
-  @media (max-width: 600px) {
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-weight: 400;
+    font-size: clamp(2rem, 3.75vw, 3.5rem);
+    line-height: 1.25;
+  }
+  h1 :global(.topic-glyph) {
+    width: 1.25em;
+    flex-shrink: 0;
+  }
+  .topic-catalog {
+    column-gap: clamp(30px, 6vw, 76px);
+  }
+  .topic-catalog a {
+    grid-template-columns: clamp(44px, 5vw, 65px) minmax(0, 1fr) auto;
+    column-gap: clamp(16px, 2vw, 26px);
+    padding-block: clamp(18px, 2vw, 32px);
+  }
+  .topic-catalog a :global(.topic-glyph) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  li a span {
+    font: 400 clamp(1.1rem, 1.52vw, 1.4rem)/1.4 var(--font-display);
+  }
+  .topic-catalog a small {
+    grid-column: 2;
+  }
+  .topic-catalog a::after {
+    grid-column: 3;
+  }
+  @media (max-width: 700px) {
     .topic-catalog {
       grid-template-columns: 1fr;
     }

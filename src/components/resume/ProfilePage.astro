@@ -57,8 +57,26 @@ const copy = isZh
   <div class="container profile-layout">
     <aside class="profile-hero" id="about">
       <div class="profile-intro">
-        <p class="profile-kicker">ACADEMIC PROFILE</p>
-        <h1>{data.person.name}</h1>
+        <div class="profile-title">
+          <div>
+            <p class="profile-kicker">ACADEMIC PROFILE</p>
+            <h1>{data.person.name}</h1>
+          </div>
+          <svg class="molecule" viewBox="0 0 120 100" fill="none" stroke="currentColor" aria-hidden="true">
+            <g opacity=".65">
+              <circle cx="60" cy="50" r="43" stroke-dasharray="1 3.5"></circle>
+              <path d="M60 1v11m0 76v11M8 50h11m82 0h11"></path>
+              <ellipse cx="60" cy="50" rx="63" ry="18" transform="rotate(-32 60 50)"></ellipse>
+            </g>
+            <g stroke-width="1.5">
+              <path d="M60 24l22.5 13v26L60 76 37.5 63V37zM60 29l18 10M78 61 60 71M42 40v20"></path>
+            </g>
+            <g fill="currentColor" stroke="none">
+              <circle cx="82.5" cy="37" r="3"></circle><circle cx="37.5" cy="63" r="3"></circle>
+              <circle cx="106" cy="11.8" r="2.3"></circle><circle cx="27" cy="83" r="1.8"></circle>
+            </g>
+          </svg>
+        </div>
         <p class="subtitle">{data.education.school} · {data.education.major}</p>
         <div class="profile-card-copy" id="contact">
           <button type="button" data-contact-dialog="contact-email" aria-haspopup="dialog">{data.person.email}</button>
@@ -72,7 +90,7 @@ const copy = isZh
               </a>
             )
           }
-          <a href={`${base}/resume-academic`}>{isZh ? '科研简历' : 'Curriculum vitae'} ↗</a>
+          <a class="cv-link" href={`${base}/resume-academic`}>{isZh ? '科研简历' : 'Curriculum vitae'} ↗</a>
           <a href={`${base}/materials#evidence`}>{isZh ? '证明材料' : 'Certificates'} ↗</a>
         </div>
       </div>
@@ -90,7 +108,16 @@ const copy = isZh
         <CrystalHeading title={copy.research} index="01 / RESEARCH" />
         <p class="research-summary">{data.research.summary}</p>
         <ul class="research-tags">
-          {data.research.areas.map((item) => <li>{item.title}</li>)}
+          {
+            data.research.areas.map((item) => (
+              <li>
+                <details>
+                  <summary>{item.title}</summary>
+                  <p>{item.summary}</p>
+                </details>
+              </li>
+            ))
+          }
         </ul>
       </section>
       <section id="projects">
@@ -294,21 +321,8 @@ const copy = isZh
     color: var(--muted);
   }
 
-  .section-nav a::before {
-    content: '';
-    width: 24px;
-    height: 1px;
-    margin-right: 12px;
-    background: currentColor;
-    transition: width 180ms ease;
-  }
-
   .section-nav a[aria-current='location'] {
     color: var(--secondary);
-  }
-
-  .section-nav a[aria-current='location']::before {
-    width: 44px;
   }
 
   .profile-sections {
@@ -457,10 +471,58 @@ const copy = isZh
     margin-inline-start: 0.6em;
   }
 
+  .profile-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(86px, 8vw, 116px);
+    align-items: center;
+    gap: 8px;
+  }
+  .profile-title h1 {
+    margin: 0;
+    text-wrap: balance;
+  }
+  .molecule {
+    width: 100%;
+    color: var(--secondary);
+  }
+  .profile-actions .cv-link {
+    background: var(--secondary);
+    color: var(--paper);
+    padding-inline: 16px;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+  }
+  .section-nav {
+    counter-reset: chapter;
+  }
+  .section-nav a {
+    counter-increment: chapter;
+  }
+  @media (min-width: 901px) {
+    .section-nav a::before,
+    .section-nav a[aria-current]::before {
+      content: counter(chapter, decimal-leading-zero);
+      width: 2em;
+      margin-inline-end: 10px;
+      height: auto;
+      font: 0.78rem/1 var(--font-mono);
+      background: none;
+    }
+    .section-nav a[aria-current]::after {
+      content: '';
+      width: 24px;
+      border-block-start: 1px solid currentColor;
+      margin-inline-start: 16px;
+    }
+  }
+  .research-summary {
+    color: color-mix(in srgb, var(--primary) 78%, var(--muted));
+  }
   .research-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
+    display: grid;
+    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
     margin: 16px 0 0;
     padding: 0;
     list-style: none;
@@ -468,6 +530,41 @@ const copy = isZh
     font-size: var(--text-small);
   }
 
+  .research-tags summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 48px;
+    border-top: 1px solid var(--line);
+    cursor: pointer;
+    line-height: 1.45;
+    padding-block: 7px;
+  }
+  .research-tags summary::-webkit-details-marker {
+    display: none;
+  }
+  .research-tags summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    flex: none;
+    margin-inline-end: 4px;
+    border-inline-end: 1px solid currentColor;
+    border-block-end: 1px solid currentColor;
+    transform: rotate(45deg) translate(-1px, -1px);
+  }
+  .research-tags details[open] summary::after {
+    transform: rotate(225deg);
+  }
+  .research-tags summary:hover {
+    color: var(--primary);
+  }
+  .research-tags p {
+    margin: 0 0 15px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
   @media (max-width: 900px) {
     .profile-layout {
       grid-template-columns: minmax(0, 1fr);
@@ -506,6 +603,16 @@ const copy = isZh
   }
 
   @media (max-width: 600px) {
+    .research-tags {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .profile-layout {
+      gap: 22px;
+    }
+    .profile-actions,
+    .profile-card-copy {
+      margin-top: 8px;
+    }
     .compact-award {
       grid-template-columns: auto minmax(0, 1fr);
       gap: 4px 12px;

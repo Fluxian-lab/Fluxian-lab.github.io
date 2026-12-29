@@ -1,0 +1,174 @@
+---
+interface Props {
+  sections: readonly { id: string; title: string }[];
+}
+const { sections } = Astro.props;
+// One engraved limb, three apertures. All marks share the origin of the persistent gravity scene.
+const marks = [3, 7, 12].map((length, level) =>
+  Array.from({ length: 180 }, (_, i) => {
+    if ((i % 15 === 0 ? 2 : i % 5 === 0 ? 1 : 0) !== level) return '';
+    const theta = (i * Math.PI) / 90;
+    const point = (r: number) => [Math.cos(theta) * r, Math.sin(theta) * r].map((v) => v.toFixed(2)).join(' ');
+    return 'M' + point(151) + 'L' + point(151 - length);
+  }).join(''),
+);
+---
+
+<div class="section-dial" data-section-dial>
+  <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor" aria-hidden="true">
+    <g class="star-atlas">
+      <g stroke-width=".7" opacity=".42">
+        <path d="M-178 -172l32 -17 14 15 47 -12 23 5 M-172 146l23 6 8 19 25 5 20 -10 19 27 20 -2"></path>
+      </g>
+      {
+        (
+          [
+            [-178, -172],
+            [-146, -189],
+            [-132, -174],
+            [-85, -186],
+            [-62, -181],
+            [-172, 146],
+            [-149, 152],
+            [-141, 171],
+            [-116, 176],
+            [-96, 166],
+            [-77, 193],
+            [-57, 191],
+          ] as const
+        ).map(([x, y], i) => (
+          <g transform={`translate(${x},${y})`}>
+            <circle r={i % 4 ? 1.5 : 2} fill="currentColor" stroke="none" />
+            {i % 4 === 0 && <path d="M-6 0H6M0 -6V6" stroke-width=".85" />}
+          </g>
+        ))
+      }
+    </g>
+    <g stroke-width="1">
+      <circle r="156" opacity=".45"></circle>
+      <circle r="136" opacity=".25"></circle>
+      {marks.map((d, i) => <path d={d} opacity={0.6 + 0.2 * i} />)}
+      <path d="M0 -169V-126 M0 126V169 M126 0H169 M-126 0H-169" opacity=".78"></path>
+      <path d="M-5 -156L0 -166 5 -156 0 -146Z M-4 156L0 150 4 156 0 162Z M156 -4L162 0 156 4 150 0Z" fill="var(--coal)"
+      ></path>
+      <path d="M-163.2 -76.1 A180 180 0 0 1 -76.1 -163.2 M-163.2 76.1 A180 180 0 0 0 -76.1 163.2" opacity=".48"></path>
+      <g class="sights">
+        {
+          [-45, 0, 45].map((angle) => (
+            <g transform={`rotate(${angle})`}>
+              <path d="M-160 -2v4 M-167 0h25 M-139 -4v8" />
+              <circle r="2.7" cx="-156" fill="var(--coal)" />
+            </g>
+          ))
+        }
+      </g>
+      <circle r="128" stroke-dasharray="1 8" opacity=".5"></circle>
+    </g>
+    <g class="dial-arm" stroke-width="1.4">
+      <path d="M-151.65 -48.6A159.25 159.25 0 0 0 -151.65 48.6"></path>
+      <path d="M-163 0L-156 -5 -136 0 -156 5Z" fill="currentColor" stroke="none"></path>
+      <path d="M-136 0H-119 M-160 0h-8"></path>
+    </g>
+  </svg>
+  {
+    sections.map(({ id, title }, index) => (
+      <a tabindex="-1" aria-label={title} title={title} href={`#${id}`}>
+        <span aria-hidden="true">0{index + 1}</span>
+      </a>
+    ))
+  }
+</div>
+<style>
+  .section-dial {
+    position: fixed;
+    width: min(25.6vw, 360px, 80vh);
+    aspect-ratio: 1;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    color: var(--ember-strong);
+    z-index: 4;
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .star-atlas {
+    opacity: 0.72;
+    transform: translateY(-1px);
+  }
+  .dial-arm {
+    transform: rotate(var(--course, 45deg));
+    transition: transform 640ms cubic-bezier(0.2, 0.77, 0.23, 1);
+  }
+  .section-dial a {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    translate: -50% -50%;
+    pointer-events: auto;
+    left: 3%;
+    top: 50%;
+    font: 400 0.78rem/1 var(--font-mono);
+    color: var(--muted);
+    transition: color 0.2s;
+  }
+  .section-dial a:first-of-type {
+    top: 16.8%;
+    left: 16.8%;
+  }
+  .section-dial a:last-of-type {
+    top: 83.2%;
+    left: 16.8%;
+  }
+  .section-dial a span {
+    background: color-mix(in srgb, var(--coal) 84%, transparent);
+    padding: 3px;
+    color: var(--paper);
+    transition: transform 0.25s;
+  }
+  .section-dial a:is(:hover, :focus-visible) {
+    color: var(--ember-strong);
+  }
+  .section-dial a:is(:hover, :focus-visible) span {
+    transform: scale(1.16);
+  }
+  :global(html[data-gravity='off']) .section-dial {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .star-atlas {
+      display: none;
+    }
+    .section-dial {
+      width: min(65vw, 320px, 31svh);
+      transition:
+        opacity 0.2s,
+        visibility 0s;
+    }
+    :global(.editorial-home[data-cover-away]) .section-dial {
+      transition-delay: 0s, 0.2s;
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+  @media (max-height: 599px) and (max-width: 900px), (max-width: 900px) and (min-aspect-ratio: 4/5) {
+    .section-dial {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.editorial-home[data-cover-away]) .section-dial,
+    .dial-arm,
+    .section-dial,
+    .section-dial a span {
+      transition: none;
+    }
+  }
+</style>

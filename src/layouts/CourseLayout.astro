@@ -54,7 +54,10 @@ const next = currentIndex >= 0 && currentIndex < sorted.length - 1 ? sorted[curr
         <p class="course-hero__summary">{summary}</p>
         <KnowledgeTopicLinks lang="zh" module={sorted[currentIndex]?.data.module} />
       </div>
-      <dl class="course-meta">
+      <button class="course-brief" aria-controls="course-meta" aria-expanded="false" hidden>
+        <span>{currentId ? '学习目标与任务' : '课程安排'}</span><span>{durationMinutes} 分钟</span>
+      </button>
+      <dl id="course-meta" class="course-meta">
         <div><dt>时长</dt><dd>{durationMinutes} 分钟</dd></div>
         {
           !currentId && (
@@ -94,12 +97,14 @@ const next = currentIndex >= 0 && currentIndex < sorted.length - 1 ? sorted[curr
     </header>
 
     <details class="course-mobile-toc">
-      <summary>展开六单元目录</summary>
+      <summary>六个单元</summary>
       <ol>
         {
           sorted.map((entry) => (
             <li>
-              <a href={`${coursePaths.zh}/${entry.id}/`}>{entry.data.title}</a>
+              <a href={`${coursePaths.zh}/${entry.id}/`} aria-current={entry.id === currentId ? 'page' : undefined}>
+                {entry.data.title}
+              </a>
             </li>
           ))
         }
@@ -175,3 +180,17 @@ const next = currentIndex >= 0 && currentIndex < sorted.length - 1 ? sorted[curr
     </div>
   </div>
 </SiliconEmbersLayout>
+
+<script>
+  import { mountOnPage } from '../lib/pageLifecycle';
+  mountOnPage((signal) => {
+    const button = document.querySelector<HTMLButtonElement>('.course-brief');
+    if (!button) return;
+    button.hidden = false;
+    button.addEventListener(
+      'click',
+      () => button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true')),
+      { signal },
+    );
+  });
+</script>

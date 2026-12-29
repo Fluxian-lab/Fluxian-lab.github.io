@@ -132,7 +132,7 @@ const copy = isZh
       <p class="eyebrow">{copy.eyebrow}</p>
       <h1>{copy.h1}</h1>
       <div class="hero-actions">
-        <a class="btn primary" href={releaseUrl} target="_blank" rel="noopener noreferrer">{copy.release}</a>
+        <a class="btn primary" href={releaseUrl} target="_blank" rel="noopener noreferrer">{copy.release} ↗</a>
         <a class="btn" href={routePath('projects', lang)}>{copy.back}</a>
       </div>
       <dl class="project-facts">
@@ -171,9 +171,12 @@ const copy = isZh
       <h2>{copy.implementation}</h2>
       <div class="feature-grid">
         {
-          copy.features.map((item) => (
+          copy.features.map((item, index) => (
             <article>
-              <h3>{item.title}</h3>
+              <h3>
+                <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                {item.title}
+              </h3>
               <p>{item.text}</p>
             </article>
           ))
@@ -290,6 +293,34 @@ const copy = isZh
   .stack-list dd {
     margin: 0;
   }
+  .feature-grid h3 span {
+    font: 0.85rem/1 var(--font-mono);
+    color: var(--secondary);
+    margin-inline-end: 14px;
+  }
+  .case-sections > section:target h2 {
+    color: var(--secondary);
+  }
+  .case-sections > section:not(#implementation) :is(p, ul) {
+    max-width: var(--reading-width);
+  }
+  .case-sections li::marker {
+    color: var(--secondary);
+  }
+  .case-sections #validation p {
+    border-inline-start: 2px solid var(--secondary);
+    padding-inline-start: 18px;
+  }
+  .project-facts dt {
+    color: var(--secondary);
+  }
+  @media (min-width: 960px) {
+    .case-sections > section:not(#implementation) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+      gap: 40px;
+    }
+  }
   @media (max-width: 720px) {
     .project-facts,
     .feature-grid,
@@ -297,7 +328,25 @@ const copy = isZh
       grid-template-columns: minmax(0, 1fr);
     }
     .project-facts {
-      gap: 18px;
+      gap: 10px;
+      margin-top: 22px;
+      padding-top: 18px;
+    }
+    .project-facts > div {
+      display: grid;
+      grid-template-columns: minmax(70px, 0.35fr) minmax(0, 1fr);
+      gap: 8px;
+      align-items: baseline;
+    }
+    .project-facts dd {
+      margin: 0;
+    }
+    :global(body.resume-site) .case-sections {
+      gap: 24px;
+    }
+    :global(body.resume-site) .case-sections #background {
+      border: 0;
+      padding-top: 0;
     }
     .feature-grid article {
       padding: var(--space-3) 0;

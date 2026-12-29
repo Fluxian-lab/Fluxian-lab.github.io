@@ -48,7 +48,10 @@ const num = (index: number) => String(index + 1).padStart(2, '0');
               course.chapters.map((chapter, i) => (
                 <a href={'#unit-' + chapter.id}>
                   <span>{num(i)}</span>
-                  {chapter.title}
+                  <>
+                    <strong>{chapter.title}</strong>
+                    <small data-completion={chapter.id} />
+                  </>
                 </a>
               ))
             }
@@ -77,16 +80,23 @@ const num = (index: number) => String(index + 1).padStart(2, '0');
                   <span>{num(i)}</span>
                   {chapter.title}
                 </h2>
-                {original && chapter.page && (
-                  <a
-                    href={original.href + '#page=' + chapter.page}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                    class="fx-small"
-                  >
-                    原讲义 p.{chapter.page} ↗
-                  </a>
-                )}
+                <div class="fx-part-tools">
+                  {original && chapter.page && (
+                    <a
+                      href={original.href + '#page=' + chapter.page}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                      class="fx-small"
+                    >
+                      原讲义 p.{chapter.page} ↗
+                    </a>
+                  )}
+                  {chapter.questions[0] && (
+                    <button class="fx-to-practice" type="button" data-go-question={chapter.questions[0].id} hidden>
+                      本节练习 ↓
+                    </button>
+                  )}
+                </div>
               </header>
               <div class="fx-notes">
                 {chapter.paragraphs.map((paragraph, k) => (

@@ -50,7 +50,7 @@ const zh = lang === 'zh';
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: var(--layout-gap);
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-5) var(--space-4);
   }
 
   .case-kicker,
@@ -74,6 +74,7 @@ const zh = lang === 'zh';
 
   .question-text {
     margin-top: var(--space-3);
+    text-wrap: pretty;
     font-size: var(--lead-size);
     line-height: 1.7;
   }
@@ -84,19 +85,62 @@ const zh = lang === 'zh';
 
   .method-steps {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--layout-gap);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 0;
     margin: var(--space-4) 0;
     list-style: none;
   }
 
   .method-steps li {
-    display: grid;
-    grid-template-columns: 36px minmax(0, 1fr);
-    gap: var(--space-3);
-    padding: var(--space-4) 0;
-    border-top: 1px solid var(--line);
+    position: relative;
+    padding-inline-end: var(--space-3);
+    overflow-wrap: anywhere;
+  }
+  .step-no {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .step-no::after {
+    content: '';
+    height: 1px;
+    flex: 1;
+    background: var(--line);
+  }
+  .step-no::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border: 1px solid;
+    transform: rotate(45deg);
+    margin-inline-start: 2px;
+  }
+  .method-steps li:last-child .step-no::before {
+    background: currentColor;
+  }
+  .method-steps li:hover .step-no::after {
+    background: currentColor;
+  }
+  .case-question .case-kicker {
+    margin-bottom: 6px;
+    letter-spacing: 0.055em;
+  }
+  .case-question h2 {
+    margin-bottom: 0;
+  }
+  .method-steps li h3 {
+    font-size: 1.05rem;
+    line-height: 1.55;
+  }
+  .method-steps li p {
+    font-size: 0.94rem;
+  }
+  @media (max-width: 1150px) and (min-width: 721px) {
+    .method-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
   }
 
   h3 {
@@ -126,7 +170,35 @@ const zh = lang === 'zh';
 
     .case-question {
       gap: var(--space-4);
-      padding: var(--space-4) 0;
+      padding: 18px 12px;
+    }
+    .featured-study {
+      gap: 24px;
+    }
+    .method-steps li {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 36px minmax(0, 1fr);
+      padding: 0 0 22px;
+    }
+    .step-no {
+      display: flex;
+      flex-direction: column;
+      padding-top: 6px;
+      gap: 8px;
+      margin: 0;
+    }
+    .step-no::after {
+      width: 1px;
+    }
+    .method-steps li:last-child .step-no::after {
+      display: none;
+    }
+    .method-steps li p {
+      margin-block: 4px;
+    }
+    .interpretation {
+      margin-top: 0;
     }
   }
 </style>

@@ -1,4 +1,5 @@
 ---
+import ProjectPlate from './ProjectPlate.astro';
 import projects from '../../data/portfolio.json';
 import type { SiteLang } from '../../lib/siteRoutes';
 
@@ -14,6 +15,8 @@ interface Props {
 const { project, lang, home = false, nested = false, featured = false, compact = false } = Astro.props;
 const isZh = lang === 'zh';
 const detail = project[lang];
+// Keep the outbound arrow with the last word, even on a narrow screen.
+const titleEnd = detail.title.match(/(?:[\u3400-\u9fff]{2}|[a-zA-Z]{1,14})$/)?.[0] ?? '';
 const Heading = nested ? 'h4' : 'h3';
 const tags: Record<string, string[]> = {
   bioisosteres: ['RDKit', 'xTB', 'Gaussian', 'Exit vectors'],
@@ -44,16 +47,35 @@ const href = `${isZh ? '' : '/en'}${project.path}`;
   data-project={project.id}
   data-search-title={!nested && !home ? project[isZh ? 'en' : 'zh'].title : undefined}
 >
-  {
-    project.cover && (
-      <div class:list={['project-visual', featured ? 'fx-corners-diagonal' : !compact && 'fx-corners']}>
-        <img class="project-cover" src={project.cover} alt="" loading="lazy" />
-      </div>
-    )
-  }
   <div class="project-copy">
+    {
+      project.cover ? (
+        <div class="project-visual">
+          <img class="project-cover" src={project.cover} alt="" loading="lazy" />
+        </div>
+      ) : (
+        archiveIds[project.id] && (
+          <div class="project-study">
+            <ProjectPlate id={project.id} />
+          </div>
+        )
+      )
+    }
     {archiveIds[project.id] && <span class="project-number">{archiveIds[project.id]}</span>}
-    <Heading class="work-title">{detail.title} <span class="project-arrow" aria-hidden="true">↗</span></Heading>
+    <Heading class="work-title"
+      >{detail.title.slice(0, detail.title.length - titleEnd.length)}<span class="title-end"
+        >{titleEnd}<svg
+          class="project-arrow"
+          width="17"
+          height="17"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"><path d="M2 14 14 2M3 2h11v11"></path></svg
+        ></span
+      ></Heading
+    >
     <p>{detail.summary}</p>
     {!home && detail.status && <p class="archive-status">{detail.status}</p>}
     {featured && <p class="featured-contribution">{detail.role}</p>}
@@ -65,206 +87,147 @@ const href = `${isZh ? '' : '/en'}${project.path}`;
 
 <style>
   .project-row {
+    container-type: inline-size;
     display: grid;
-    grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
-    align-items: start;
-    gap: 22px;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
-    padding: 22px 0;
-    border-bottom: 1px solid var(--line);
+    padding-block: clamp(18px, 3vw, 24px);
     color: var(--primary);
-    transition: background-color 180ms ease;
+    border-bottom: 1px solid var(--line);
+    text-decoration: none;
   }
 
-  .project-row:hover,
-  .project-row:focus-visible {
-    background: color-mix(in srgb, var(--surface) 70%, transparent);
-    backdrop-filter: blur(8px);
-  }
-
-  .project-visual {
-    display: grid;
-    gap: 4px;
+  .project-copy {
     min-width: 0;
-    padding: 8px;
+    display: flow-root;
+  }
+
+  .project-study,
+  .project-visual {
+    float: right;
+    width: min(35%, 11.5rem);
+    margin: 0 0 6px 4%;
   }
 
   .project-cover {
+    display: block;
     width: 100%;
     aspect-ratio: 8 / 5;
     object-fit: cover;
   }
 
-  .compact .project-visual {
-    padding: 0;
-  }
-
-  .project-copy {
-    min-width: 0;
-  }
-
   .project-number {
     display: block;
-    margin-bottom: 4px;
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+    color: var(--accent);
+    font: 0.8rem/1.25 var(--font-mono);
+    letter-spacing: 0.09em;
   }
 
   .work-title {
+    color: var(--ink);
     margin: 0;
-    color: var(--primary);
-    font-size: 1.08rem;
-    font-weight: 600;
+    font-size: clamp(1.1rem, 4.25cqi, 1.42rem);
+    font-family: var(--font-display);
     line-height: 1.45;
+    font-weight: 600;
     overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 
+  .title-end {
+    white-space: nowrap;
+  }
   .project-arrow {
     display: inline-block;
-    color: var(--muted);
-    font-size: 0.85em;
-    transition: transform 160ms ease;
+    color: var(--accent);
+    width: 0.68em;
+    height: 0.68em;
+    margin-left: 0.5em;
+    vertical-align: 0.06em;
   }
 
-  .project-row:hover .project-arrow,
-  .project-row:focus-visible .project-arrow {
-    transform: translate(2px, -2px);
+  .project-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .project-row:is(:hover, :focus-visible) {
+    --plate-lift: -4px;
+    border-color: var(--accent);
+  }
+  .project-row:is(:hover, :focus-visible) .work-title {
     color: var(--accent);
   }
-
-  .project-row:hover .work-title,
-  .project-row:focus-visible .work-title {
-    color: var(--accent);
-  }
-
   .project-copy p {
-    margin: 6px 0 0;
-    color: var(--muted);
-    font-size: 0.9375rem;
+    margin: 8px 0 0;
+    color: color-mix(in srgb, var(--ink) 64%, var(--muted));
+    font-size: 0.96rem;
     line-height: 1.65;
     overflow-wrap: anywhere;
+    text-wrap: pretty;
   }
-
-  .project-copy .archive-status {
-    font-size: var(--text-small);
+  .project-copy :is(.archive-status, .featured-contribution) {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 0.88rem;
   }
-
   .project-tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin: 10px 0 0;
+    gap: 3px 0;
+    margin: 14px 0 0;
     padding: 0;
     list-style: none;
-  }
-
-  .project-tags li {
-    padding: 2px 7px;
-    border: 1px solid var(--line);
-    border-radius: 3px;
+    font: 0.76rem/1.6 var(--font-mono);
     color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.45;
+  }
+  .project-tags li:not(:last-child)::after {
+    content: '·';
+    margin: 0 0.65em;
+    color: var(--accent);
   }
 
-  .featured {
-    grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.58fr);
-    padding-block: 26px;
-    gap: 22px;
-  }
-
-  .featured .work-title {
-    font-size: clamp(1.1rem, 1.8vw, 1.32rem);
-  }
-
-  .featured .featured-contribution {
-    color: var(--primary);
-    font-size: 0.84rem;
-  }
-
-  .compact {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 12px;
-    padding-block: 12px;
-  }
-
-  .compact .work-title {
-    font-size: 0.96rem;
-  }
-
-  .compact .project-copy p {
-    font-size: 0.8rem;
-  }
-
-  .compact .project-tags {
-    margin-top: 6px;
-    gap: 4px;
-  }
-
-  .compact .project-tags li {
-    font-size: 0.65rem;
-  }
-
-  @media (max-width: 480px) {
-    .project-row {
-      grid-template-columns: minmax(0, 88px) minmax(0, 1fr);
-      gap: 12px;
-      padding: 16px 0;
-    }
-
-    .featured {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
-    }
-
-    .featured .project-visual {
-      width: 100%;
-    }
-
-    .featured .work-title {
-      font-size: 1.13rem;
-    }
-
-    .compact {
-      grid-template-columns: 64px minmax(0, 1fr);
-    }
-
-    .project-visual {
-      max-width: 100%;
-    }
-
+  @container (max-width: 345px) {
     .work-title {
-      font-size: 0.98rem;
-      line-height: 1.45;
+      font-size: 1.05rem;
     }
-
-    .project-copy p {
-      font-size: 0.86rem;
-      line-height: 1.65;
-    }
-
-    .project-tags {
-      gap: 4px;
-      margin-top: 8px;
-    }
-
-    .project-tags li {
-      padding: 2px 7px;
-      font-size: 0.68rem;
-    }
-  }
-
-  .project-row:not(.has-cover) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .project-row,
     .project-arrow {
-      transition: none;
+      margin-left: 0.35em;
+    }
+  }
+  .compact {
+    padding-block: 19px;
+  }
+  .compact .work-title {
+    font-size: clamp(1.05rem, 4cqi, 1.12rem);
+  }
+  .compact .project-study {
+    width: min(30%, 9rem);
+  }
+
+  @container (max-width: 420px) {
+    .project-study {
+      width: 33%;
+    }
+    .project-copy p {
+      font-size: 0.91rem;
+    }
+    .project-tags {
+      font-size: 0.75rem;
+      margin-top: 10px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .project-arrow,
+    .work-title,
+    .project-row {
+      transition:
+        color 180ms ease,
+        transform 180ms ease,
+        border-color 180ms ease;
+    }
+    .project-row:is(:hover, :focus-visible) .project-arrow {
+      transform: translate(3px, -3px);
     }
   }
 </style>

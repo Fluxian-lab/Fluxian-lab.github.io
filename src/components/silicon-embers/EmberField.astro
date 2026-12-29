@@ -1,4 +1,5 @@
 ---
+import AtlasSky from '../AtlasSky.astro';
 import Ferrofluid from './Ferrofluid.astro';
 
 interface Props {
@@ -43,6 +44,7 @@ const discHalves = [
     />
   </div>
 
+  {backdrop && <AtlasSky />}
   <div class="black-hole-scene">
     <div class="gravity-veil"></div>
 

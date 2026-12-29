@@ -26,7 +26,7 @@ const { lang } = Astro.props;
   >
     <circle cx="10.5" cy="10.5" r="5.5"></circle>
     <path d="m15 15 5 5"></path>
-  </svg>
+  </svg><span aria-hidden="true">{lang === 'zh' ? '搜索' : 'Search'}</span>
 </button>
 
 <style>
@@ -42,6 +42,27 @@ const { lang } = Astro.props;
     cursor: pointer;
   }
 
+  .search-trigger span {
+    display: none;
+  }
+  @media (min-width: 1001px) {
+    :global(.fx-masthead) .search-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: auto;
+      flex: 0 0 auto;
+      white-space: nowrap;
+      gap: 5px;
+      padding: 0 6px;
+      font: inherit;
+      font-size: 0.88rem;
+    }
+    :global(.fx-masthead) .search-trigger span {
+      display: inline;
+    }
+  }
+  :global(.fx-masthead) .search-trigger[hidden],
   .search-trigger[hidden] {
     display: none;
   }

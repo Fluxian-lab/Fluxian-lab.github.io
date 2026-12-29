@@ -27,7 +27,8 @@ const { profile } = Astro.props;
     let suspended = false;
     const sync = () => {
       background.dataset.gravityProfile = document.body.dataset.siteGravity ?? 'home';
-      const dialogOpen = document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])') !== null;
+      const dialogOpen =
+        document.querySelector('dialog[open]:not([data-orbit-dialog]), [aria-modal="true"]:not([hidden])') !== null;
       const hidden =
         root.dataset.gravity === 'off' ||
         (root.dataset.readingFocus === 'true' &&

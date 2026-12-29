@@ -63,6 +63,10 @@ mountOnPage((signal) => {
   }
   let mode: 'read' | SessionMode = 'read';
   let planning = false;
+  const chapterCounts = course.chapters.map((chapter) => ({
+    questions: chapter.questions,
+    indicator: get('[data-completion="' + chapter.id + '"]'),
+  }));
   const stats = () => {
     const records = Object.values(data.records);
     const due = records.filter((r) => r.due <= Date.now()).length;
@@ -70,7 +74,15 @@ mountOnPage((signal) => {
     const weak = records.filter((r) => r.last === 'miss' || r.last === 'reveal').length;
     get('[data-count]').textContent = due ? ' · ' + due : '';
     const tried = records.filter((r) => r.last !== 'reveal').length;
-    get('[data-progress]').textContent = tried ? '已作答 ' + tried + ' / ' + questions.length : '';
+    get('[data-progress]').textContent = tried
+      ? '已作答 ' + tried + ' / ' + questions.length
+      : course.chapters.length + ' 节 · ' + questions.length + ' 题';
+    for (const { questions: list, indicator } of chapterCounts) {
+      const count = list.filter(({ id }) => data.records[id] && data.records[id]!.last !== 'reveal').length;
+      indicator.textContent = count + '/' + list.length;
+      indicator.setAttribute('aria-label', '已作答 ' + count + ' 题，共 ' + list.length + ' 题');
+      indicator.classList.toggle('fx-complete', count === list.length && count > 0);
+    }
     get('[data-next]').textContent =
       (weak ? weak + ' 项待巩固。' : '') + (due ? due + ' 项可复测' : next ? '下次复测 ' + dateText(next) : '');
     for (const note of reading.querySelectorAll<HTMLElement>('[data-scheduled]')) {
@@ -473,6 +485,12 @@ mountOnPage((signal) => {
     },
     { signal },
   );
+  for (const shortcut of reading.querySelectorAll<HTMLButtonElement>('[data-go-question]')) {
+    const question = bank.get(shortcut.dataset.goQuestion!);
+    if (!question) continue;
+    shortcut.hidden = false;
+    shortcut.addEventListener('click', () => jumpQuestion(question), { signal });
+  }
   markChapter();
   root.querySelectorAll<HTMLElement>('.fx-extra,.fx-modes,.fx-data,.fx-end').forEach((n) => (n.hidden = false));
   resume.onclick = () => {

@@ -155,6 +155,29 @@ const isActive = (href: string) => {
     letter-spacing: 0.06em;
   }
 
+  @media (min-width: 901px) {
+    .sa-nav {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      min-height: 68px;
+    }
+    .sa-brand {
+      justify-self: start;
+    }
+    .sa-nav > :global(.fx-header-tools) {
+      justify-self: end;
+    }
+    nav {
+      gap: clamp(6px, 1.5vw, 26px);
+    }
+    nav a {
+      font-size: 0.97rem;
+      letter-spacing: 0.035em;
+    }
+    nav a::after {
+      bottom: 2px;
+    }
+  }
   @media (max-width: 900px) {
     .sa-nav {
       display: grid;
@@ -185,7 +208,7 @@ const isActive = (href: string) => {
     nav a {
       min-width: 0;
       padding-inline: 2px;
-      font-size: 0.8125rem;
+      font-size: 0.9rem;
     }
 
     .sa-brand {

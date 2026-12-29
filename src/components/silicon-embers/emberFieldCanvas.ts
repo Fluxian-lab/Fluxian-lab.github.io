@@ -281,7 +281,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
 
       particle.life += delta;
       const range = Math.max(1, particle.spawnRadius - gravity.innerRadius);
-      const remaining = Math.max(0, (particle.radius - gravity.innerRadius) / range);
+      const remaining = Math.min(1, Math.max(0, (particle.radius - gravity.innerRadius) / range));
       const pull = 1 - remaining;
       const progress = particle.life / particle.maxLife;
 
@@ -366,7 +366,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
       return;
     }
 
-    const delta = Math.min(40, time - lastTime);
+    const delta = Math.max(0, Math.min(40, time - lastTime));
     lastTime = time;
     scrollEnergy *= Math.exp(-delta / 260);
     const intensity = motionMode() === 'simple' ? 0.55 : 1 + scrollEnergy * 1.4;
