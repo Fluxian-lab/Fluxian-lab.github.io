@@ -122,10 +122,12 @@
   }
   function flight(point, back, vt) {
     stop();
-    if (!allowed()) {
-      vt?.skipTransition?.();
-      return;
-    }
+    // A second navigation can interrupt native snapshots before their first frame.
+    // Handle that cancellation on this transition only. CSS makes reduced motion instant.
+    vt?.ready?.catch((error) => {
+      if (error.name !== 'AbortError') throw error;
+    });
+    if (!allowed()) return;
     const token = run;
     origin(point, back);
     const finish = () => {
