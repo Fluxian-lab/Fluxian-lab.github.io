@@ -116,7 +116,11 @@
       sessionStorage.removeItem(memoryKey);
       if (raw) {
         const p = JSON.parse(raw);
-        if (Date.now() - p.t < 6000 && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) return p;
+        // An embedded 3D scene may take longer to prepare than a regular page.
+        // Match its navigation start to the tap, independent of shader startup time.
+        const age = Date.now() - p.t;
+        const fresh = age < 6000 || (age < 45000 && Math.abs(performance.timeOrigin - p.t) < 1500);
+        if (age >= 0 && fresh && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) return p;
       }
     } catch {}
   }
