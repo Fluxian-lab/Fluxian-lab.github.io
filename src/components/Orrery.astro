@@ -1,0 +1,194 @@
+---
+interface Props {
+  kind: 'saturn' | 'moon' | 'sphere';
+}
+const { kind } = Astro.props;
+// One engraved plate per index. Latitude cuts converge at the poles.
+const cuts = Array.from({ length: 37 }, (_, i) => {
+  const y = (i - 18) * 2.4;
+  const x = Math.sqrt(44 ** 2 - y ** 2);
+  return (
+    'M' +
+    (-x).toFixed(1) +
+    ' ' +
+    y.toFixed(1) +
+    'q' +
+    x.toFixed(1) +
+    ' ' +
+    ((1 - Math.abs(y) / 46) * 11).toFixed(1) +
+    ' ' +
+    (2 * x).toFixed(1) +
+    ' 0'
+  );
+}).join('');
+---
+
+<svg
+  class:list={['orrery', kind]}
+  viewBox="0 0 390 170"
+  width="390"
+  height="170"
+  fill="none"
+  stroke="currentColor"
+  aria-hidden="true"
+  focusable="false"
+>
+  <defs>
+    <path id="fx-star" d="M-8 0Q0 0 0-10Q0 0 8 0Q0 0 0 10Q0 0-8 0" stroke-width="1.3" fill="currentColor"></path>
+    <circle id="fx-moon" r="9" stroke-width="1.3"></circle>
+    <g id="fx-orbit">
+      <ellipse rx="107" ry="14" stroke-width="1.25"></ellipse>
+      <ellipse rx="99" ry="12" stroke-width="4" opacity=".56"></ellipse>
+      <ellipse rx="87" ry="9" stroke-width="1"></ellipse>
+    </g>
+  </defs>
+  <path d="M8 85H382M251 4V166" stroke-dasharray="1 5" stroke-width="1.5" opacity=".56"></path>
+  <path d="M34 71L78 96L121 58L168 69L207 35M289 127L348 120L372 134" opacity=".44"></path>
+  <use href="#fx-star" transform="translate(78 96) scale(.72)"></use>
+  <use href="#fx-star" transform="translate(348 120) scale(.7)"></use>
+  <use href="#fx-star" transform="translate(156 32) scale(.42)"></use>
+  <path
+    d="M34 71h.1M121 58h.1M169 69h.1M372 134h.1M326 52h.1M122 118h.1M95 44h.1M58 110h.1M204 141h.1M312 16h.1"
+    stroke-linecap="round"
+    stroke-width="3.8"></path>
+  <g transform="translate(251 85)">
+    <g class="alidade">
+      <circle r="70" stroke-dasharray="155 32 58 61" opacity=".74"></circle>
+      <circle r="75" stroke-width="5" stroke-dasharray="1 3.91" opacity=".72"></circle>
+      <circle r="75" stroke-width="12" stroke-dasharray="1.4 28.05"></circle>
+      <path d="M-87 0H87M0-82V82" opacity=".44" transform="rotate(-36)"></path>
+      <g transform="rotate(36) translate(0 -70)"
+        ><circle r="8" fill="var(--brand-background)"></circle><use href="#fx-star" transform="scale(.62)"></use></g
+      >
+    </g>
+    <g transform="rotate(-19)">
+      {kind === 'saturn' && <use href="#fx-orbit" />}
+      <circle r="44" stroke-width="1.8" fill="var(--brand-background)"></circle>
+      {
+        kind === 'sphere' ? (
+          <g>
+            {[-60, -30, 0, 30, 60].map((a) => (
+              <ellipse rx="44" ry="11" transform={'rotate(' + a + ')'} />
+            ))}
+            <ellipse rx="14" ry="54" stroke-width="1.4" />
+            <circle r="51" stroke-dasharray="1 4" />
+            <use href="#fx-star" transform="scale(1.25)" />
+          </g>
+        ) : (
+          <g>
+            <path d={cuts} opacity=".68" stroke-width="1.25" />
+            <path d="M0-44a44 44 0 1 0 0 88C-45 31-45-31 0-44Z" fill="currentColor" />
+            <path d="M6-43C54-34 54 34 6 43C35 25 35-25 6-43" fill="var(--brand-background)" stroke="none" />
+            {kind === 'saturn' ? (
+              <g>
+                <path d="M-83 9Q0 24 83 9" stroke="var(--brand-background)" stroke-width="12" />
+                <path d="M-107 0A107 14 0 0 0 107 0" stroke-width="2" />
+                <path d="M-99 0A99 12 0 0 0 99 0" stroke-width="4" />
+                <path d="M-87 0A87 9 0 0 0 87 0" />
+              </g>
+            ) : (
+              <g>
+                <circle r="56" stroke-dasharray="1 3" />
+                <g transform="rotate(19)">
+                  <use href="#fx-moon" x="-112" />
+                  <use href="#fx-moon" x="112" />
+                  <path d="M-112-9a9 9 0 0 0 0 18Z M112-9a9 9 0 0 1 0 18Z" fill="currentColor" />
+                </g>
+              </g>
+            )}
+          </g>
+        )
+      }
+    </g>
+    <g class="comet"
+      ><circle r="3" cy="69" fill="currentColor"></circle><path d="M0 69A69 69 0 0 1-48 50" stroke-width="2"></path></g
+    >
+  </g>
+</svg>
+<style>
+  .orrery {
+    display: block;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    translate: 0 -50%;
+    pointer-events: none;
+    color: var(--accent);
+    opacity: 0.87;
+    height: auto;
+    width: min(42%, 22rem);
+  }
+  .sphere,
+  .moon {
+    width: min(40%, 14rem);
+  }
+  .moon {
+    right: 3%;
+  }
+  .alidade,
+  .comet {
+    transform-origin: 0 0;
+    transform: rotate(var(--turn, 0deg));
+  }
+  .comet {
+    transform: rotate(calc(36deg - var(--turn, 0deg)));
+  }
+  :global(body:has([data-project-group='research'][aria-pressed='true'])) .saturn {
+    --turn: 50deg;
+  }
+  :global(body:has([data-project-group='software'][aria-pressed='true'])) .saturn {
+    --turn: 135deg;
+  }
+  :global(body:has([data-project-group='engineering'][aria-pressed='true'])) .saturn {
+    --turn: 210deg;
+  }
+  :global(.study-library:has([data-only-saved][aria-pressed='true'])) .moon {
+    --turn: 145deg;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-motion='off'])) .orrery {
+      view-transition-name: fx-index;
+    }
+    .alidade,
+    .comet {
+      transition: transform 850ms cubic-bezier(0.23, 0.77, 0.15, 1);
+      animation: calibrate 1.3s cubic-bezier(0.17, 0.72, 0.19, 1) both;
+    }
+    .comet {
+      animation-name: orbit;
+    }
+    @keyframes calibrate {
+      from {
+        rotate: -72deg;
+      }
+    }
+    @keyframes orbit {
+      from {
+        rotate: 155deg;
+      }
+    }
+  }
+  @media (max-width: 720px) {
+    .orrery {
+      width: 38%;
+    }
+    .saturn {
+      width: 36%;
+      top: 48%;
+    }
+    .moon {
+      right: 0;
+      width: 41%;
+    }
+  }
+  @media (max-width: 360px) {
+    .saturn {
+      width: 30%;
+    }
+  }
+  @media print {
+    .orrery {
+      display: none;
+    }
+  }
+</style>

@@ -174,13 +174,13 @@ const { lang } = Astro.props;
     border: 1px solid var(--trace-edge);
     box-shadow: 0 0 7px 2px var(--trace-glow);
     transform: translate(-50%, -35%) rotate(45deg);
-    animation: trace-breathe 3s ease-in-out infinite;
+    animation: trace-breathe 1.2s ease-in-out;
   }
 
   :global(html[data-theme='dark']) .trace-front {
     border-radius: 45%;
     transform: translate(-50%, -35%);
-    animation: trace-breathe 2.4s ease-in-out infinite;
+    animation: trace-breathe 1.2s ease-in-out;
   }
 
   .trace-front i {
@@ -191,11 +191,11 @@ const { lang } = Astro.props;
     top: 2px;
     left: -5px;
     opacity: 0;
-    animation: trace-fleck 3.8s ease-out infinite;
+    animation: trace-fleck 1.15s ease-out;
   }
 
   .trace-front i + i {
-    animation-delay: 1.7s;
+    animation-delay: 0.32s;
     left: -9px;
   }
 
@@ -374,6 +374,48 @@ const { lang } = Astro.props;
     font-weight: 600;
   }
 
+  .reading-percent::before {
+    display: inline-block;
+    content: '';
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.46em;
+    vertical-align: -0.12em;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent) var(--read, 0%), var(--line) 0);
+    mask: radial-gradient(circle, transparent 44%, black 50%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-motion='off'])) details[open] nav {
+      transform-origin: top;
+      animation: unfold-outline 0.22s var(--fx-ease);
+    }
+    :global(html:not([data-motion='off'])) details[data-up][open] nav {
+      transform-origin: bottom;
+    }
+    :global(html:not([data-motion='off'])) [data-reading-save][aria-pressed='true'] svg {
+      animation: set-mark 0.36s var(--fx-ease);
+    }
+    :global(html[data-motion='full']) nav :global(a) {
+      transition:
+        background-color 0.18s,
+        border-color 0.18s;
+    }
+  }
+  @keyframes unfold-outline {
+    from {
+      opacity: 0.45;
+      transform: scaleY(0.96);
+    }
+  }
+  @keyframes set-mark {
+    0% {
+      transform: translateY(-5px) rotate(-12deg);
+    }
+    50% {
+      transform: translateY(2px) rotate(4deg);
+    }
+  }
   @media (max-width: 390px) {
     .reading-tools[data-reader] {
       font-size: 0.8125rem;

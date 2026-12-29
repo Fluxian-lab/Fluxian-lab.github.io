@@ -39,6 +39,31 @@ const zh = lang === 'zh';
   </section>
 </div>
 
+<script>
+  import { mountOnPage } from '../../lib/pageLifecycle';
+  mountOnPage((signal) => {
+    const steps = document.querySelectorAll('.featured-study .method-steps li');
+    if (!steps.length || !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let order = 0;
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          observer.unobserve(entry.target);
+          if (entry.target instanceof HTMLElement) {
+            entry.target.style.setProperty('--connect-delay', order++ * 110 + 'ms');
+            entry.target.dataset.connected = '';
+          }
+        }
+      },
+      { rootMargin: '0px 0px -12% 0px' },
+    );
+    steps.forEach((step) => observer.observe(step));
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  });
+</script>
+
 <style>
   .featured-study {
     display: grid;
@@ -119,6 +144,39 @@ const zh = lang === 'zh';
   .method-steps li:last-child .step-no::before {
     background: currentColor;
   }
+  .method-steps li[data-connected] .step-no::after {
+    background: color-mix(in srgb, var(--accent) 48%, var(--line));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .method-steps li[data-connected] .step-no::before {
+      animation: register-point 0.56s var(--fx-ease) var(--connect-delay);
+    }
+    .method-steps li[data-connected] .step-no::after {
+      transform-origin: top left;
+      animation: connect-step 0.54s var(--fx-ease) var(--connect-delay) both;
+    }
+    .method-steps li:is(:hover, :active) .step-no::before {
+      background: currentColor;
+    }
+    @keyframes connect-step {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: none;
+      }
+    }
+    @keyframes register-point {
+      0%,
+      100% {
+        transform: rotate(45deg);
+      }
+      45% {
+        transform: rotate(135deg) scale(1.48);
+        background: currentColor;
+      }
+    }
+  }
   .method-steps li:hover .step-no::after {
     background: currentColor;
   }
@@ -187,6 +245,17 @@ const zh = lang === 'zh';
       padding-top: 6px;
       gap: 8px;
       margin: 0;
+    }
+    .method-steps li[data-connected] .step-no::after {
+      animation-name: connect-down;
+    }
+    @keyframes connect-down {
+      from {
+        transform: scaleY(0);
+      }
+      to {
+        transform: none;
+      }
     }
     .step-no::after {
       width: 1px;

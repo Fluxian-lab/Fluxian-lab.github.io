@@ -371,7 +371,7 @@ const mountFerrofluid = (root: FerrofluidRootElement) => {
       alpha: true,
       depth: false,
       stencil: false,
-      antialias: true,
+      antialias: !sharedBackground,
       premultipliedAlpha: false,
     });
     const gl = renderer.gl;
@@ -407,11 +407,21 @@ const mountFerrofluid = (root: FerrofluidRootElement) => {
     uniforms.iMouse.value = [x, y];
   };
 
+  // The atmospheric layer is intentionally soft. Scale the shader footprint, not the text,
+  // artwork or front particles. Avoid a framebuffer allocation on every address-bar resize.
+  let busyFrames = 0;
+  let pressure = 1;
+  let coverVisible = true;
+  const atCover = () => !sharedBackground || coverVisible;
   const resize = () => {
     if (!renderer) return;
     const rect = root.getBoundingClientRect();
     const width = Math.max(1, rect.width);
     const height = Math.max(1, rect.height);
+    if (sharedBackground) {
+      const budget = (width < 900 ? 104000 : 235000) * pressure;
+      renderer.dpr = Math.min(0.7, Math.sqrt(budget / (width * height)));
+    }
     renderer.setSize(width, height);
     uniforms.iResolution.value = [renderer.gl.drawingBufferWidth, renderer.gl.drawingBufferHeight, 1];
     if (!hasPointer) setMouseCenter();
@@ -466,11 +476,15 @@ const mountFerrofluid = (root: FerrofluidRootElement) => {
   };
 
   const syncLoop = () => {
+    coverVisible =
+      document.body.dataset.siteGravity === 'home' && !document.querySelector('.editorial-home[data-cover-away]');
     window.cancelAnimationFrame(frame);
     frame = 0;
     if (destroyed || suspended()) return;
 
-    if (!shouldAnimate()) {
+    if (!shouldAnimate() || !atCover()) {
+      if (document.hidden || !isIntersecting) return;
+      if (sharedBackground) lightBlend = document.documentElement.dataset.theme === 'dark' ? 0 : 1;
       renderFrame(performance.now());
       return;
     }
@@ -479,8 +493,19 @@ const mountFerrofluid = (root: FerrofluidRootElement) => {
     const tick = (time: number) => {
       frame = 0;
       if (destroyed || suspended()) return;
-      renderFrame(time);
-      if (shouldAnimate()) frame = window.requestAnimationFrame(tick);
+      if (!shouldAnimate() || !atCover()) return;
+      const interval = time - lastTime;
+      if (!sharedBackground || interval >= (pressure < 1 ? 62 : 39)) {
+        if (sharedBackground && pressure === 1) {
+          busyFrames = interval > 86 ? busyFrames + 1 : Math.max(0, busyFrames - 1);
+          if (busyFrames >= 5) {
+            pressure = 0.48;
+            resize();
+          }
+        }
+        renderFrame(time);
+      }
+      frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
   };
@@ -518,6 +543,8 @@ const mountFerrofluid = (root: FerrofluidRootElement) => {
     window.removeEventListener('fluxian:preferences', syncLoop);
     window.removeEventListener('fluxian:gravity-visibility', syncLoop);
     window.removeEventListener('pageshow', syncLoop);
+    window.removeEventListener('fluxian:cover-change', syncLoop);
+    window.removeEventListener('fluxian:theme-applied', syncLoop);
     reducedMotion.removeEventListener('change', syncLoop);
     resizeObserver.disconnect();
     intersectionObserver?.disconnect();
@@ -530,6 +557,10 @@ const mountFerrofluid = (root: FerrofluidRootElement) => {
   };
 
   root.cleanupFerrofluid = cleanup;
+  if (sharedBackground) {
+    window.addEventListener('fluxian:cover-change', syncLoop);
+    window.addEventListener('fluxian:theme-applied', syncLoop);
+  }
   resizeObserver.observe(root);
   intersectionObserver?.observe(root);
   if (config.mouseInteraction) window.addEventListener('pointermove', onPointerMove, { passive: true });

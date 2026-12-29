@@ -1,0 +1,96 @@
+<script>
+  import { mountOnPage } from '../lib/pageLifecycle';
+
+  // Animate the drawing itself, never delay an action or capture a swipe.
+  // Each impression is finite. Hidden filter results keep their first impression until visible.
+  mountOnPage((signal) => {
+    const items = document.querySelectorAll<SVGElement>('[data-etch]');
+    if (!items.length) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const active = new Set<Animation>();
+    const running = new WeakSet<SVGElement>();
+    const draw = (item: SVGElement, delay = 0) => {
+      if (
+        running.has(item) ||
+        reduced.matches ||
+        document.documentElement.dataset.motion === 'off' ||
+        document.hidden ||
+        !Element.prototype.animate
+      )
+        return;
+      const simple = document.documentElement.dataset.motion === 'simple';
+      const clips: Animation[] = [];
+      function animate(part: Element, frames: Keyframe[], duration: number, lag = 0) {
+        const clip = part.animate(frames, {
+          duration,
+          delay: delay + lag,
+          easing: 'cubic-bezier(.23,.6,.22,1)',
+        });
+        clips.push(clip);
+        active.add(clip);
+      }
+      if (!simple) {
+        item.querySelectorAll('[data-draw]').forEach((part, i) => {
+          animate(
+            part,
+            [
+              { strokeDasharray: '100 100', strokeDashoffset: '80', opacity: 0.55 },
+              { strokeDasharray: '100 100', strokeDashoffset: '0' },
+            ],
+            760,
+            i * 56,
+          );
+        });
+        item.querySelectorAll<SVGElement>('[data-move]').forEach((part, i) => {
+          animate(part, [{ offset: 0 }, { transform: part.dataset.move, offset: 0.42 }, { offset: 1 }], 910, i * 46);
+        });
+      } else {
+        animate(item, [{ opacity: 0.6 }, { opacity: 1 }], 210);
+      }
+      if (!clips.length) return;
+      running.add(item);
+      void Promise.allSettled(clips.map((clip) => clip.finished)).then(() => {
+        clips.forEach((clip) => active.delete(clip));
+        running.delete(item);
+      });
+    };
+    const observer =
+      'IntersectionObserver' in window
+        ? new IntersectionObserver(
+            (entries) => {
+              let offset = 0;
+              for (const entry of entries) {
+                if (!entry.isIntersecting || entry.intersectionRatio < 0.54) continue;
+                observer?.unobserve(entry.target);
+                draw(entry.target as SVGElement, Math.min(240, offset++ * 90));
+              }
+            },
+            { threshold: 0.54 },
+          )
+        : null;
+    for (const item of items) {
+      observer?.observe(item);
+      const trigger = item.closest('a, .profile-intro, .detail-study, h1');
+      const replay = () => draw(item);
+      trigger?.addEventListener('pointerenter', replay, { signal, passive: true });
+      trigger?.addEventListener('focusin', replay, { signal });
+    }
+    const stop = () => active.forEach((clip) => clip.cancel());
+    reduced.addEventListener('change', stop, { signal });
+    signal.addEventListener(
+      'abort',
+      () => {
+        observer?.disconnect();
+        stop();
+      },
+      { once: true },
+    );
+  });
+</script>
+
+<style is:global>
+  [data-etch] [data-move] {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+</style>

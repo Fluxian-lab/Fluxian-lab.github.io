@@ -1,4 +1,5 @@
 ---
+import Orrery from '../Orrery.astro';
 import ProjectPlate from './ProjectPlate.astro';
 import CrystalHeading from '../CrystalHeading.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -40,7 +41,8 @@ const description = detail?.summary ?? title;
 ---
 
 <BaseLayout title={`${title} | ${isZh ? '方绪杰' : 'Xujie Fang'}`} description={description} lang={lang}>
-  <header class="container portfolio-head">
+  <header class="container portfolio-head" data-index={isIndex || undefined}>
+    {isIndex && <Orrery kind="saturn" />}
     {
       project && !project.cover && (
         <div class="detail-study">
@@ -168,6 +170,13 @@ const description = detail?.summary ?? title;
     color: var(--secondary);
   }
 
+  .portfolio-head[data-index] {
+    position: relative;
+    padding-right: 35%;
+  }
+  :global(html[lang='zh']) .portfolio-head[data-index] h1 {
+    font-size: min(var(--display-page-size), 6.9vw);
+  }
   .portfolio-head {
     display: flow-root;
     padding-block: clamp(1rem, 3vw, 3rem) clamp(1.5rem, 3vw, 3rem);

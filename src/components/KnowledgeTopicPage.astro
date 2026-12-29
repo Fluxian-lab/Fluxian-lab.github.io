@@ -1,4 +1,5 @@
 ---
+import Orrery from './Orrery.astro';
 import TopicGlyph from './TopicGlyph.astro';
 import { knowledgeTopics, topicEntries, topicPath, type Topic } from '../lib/knowledgeTopics';
 import type { SiteLang } from '../lib/siteRoutes';
@@ -50,7 +51,8 @@ const catalog = topic
 >
   <section class="topic-page">
     {topic && <a href={prefix + '/topics/'}>{zh ? '← 全部主题' : '← All topics'}</a>}
-    <header>
+    <header data-index={!topic || undefined}>
+      {!topic && <Orrery kind="sphere" />}
       <h1>{topic && <TopicGlyph id={topic.id} />}{title}</h1>
       {
         populated.length > 1 && (
@@ -108,7 +110,14 @@ const catalog = topic
   }
 
   header {
+    position: relative;
     margin-block: 16px 32px;
+  }
+  header[data-index] {
+    display: grid;
+    align-items: center;
+    min-height: clamp(3.5rem, 7vw, 5rem);
+    padding-right: 38%;
   }
 
   nav {

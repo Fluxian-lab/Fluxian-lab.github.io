@@ -79,6 +79,7 @@ mountOnPage((signal) => {
       : course.chapters.length + ' 节 · ' + questions.length + ' 题';
     for (const { questions: list, indicator } of chapterCounts) {
       const count = list.filter(({ id }) => data.records[id] && data.records[id]!.last !== 'reveal').length;
+      indicator.parentElement?.style.setProperty('--answered', String(count / Math.max(1, list.length)));
       indicator.textContent = count + '/' + list.length;
       indicator.setAttribute('aria-label', '已作答 ' + count + ' 题，共 ' + list.length + ' 题');
       indicator.classList.toggle('fx-complete', count === list.length && count > 0);
@@ -281,6 +282,17 @@ mountOnPage((signal) => {
     if (!s || mode === 'read') return;
     planning = false;
     session.replaceChildren();
+    // Each mark reflects a real attempt, including a resumed, unadvanced answer.
+    const track = el('div', '', 'fx-round-track');
+    track.setAttribute('aria-hidden', 'true');
+    const marks = s.ids.map((_, i) => {
+      const mark = el('i');
+      const outcome = s.answers[i]?.outcome;
+      if (outcome) mark.dataset.answer = outcome;
+      if (i === s.index) mark.classList.add('current');
+      return mark;
+    });
+    track.append(...marks);
     const remaining = s.ids.length - s.index;
     if (remaining === 0) {
       const missed = s.ids.filter((_, i) => s.answers[i]?.outcome !== 'correct');
@@ -294,7 +306,7 @@ mountOnPage((signal) => {
           ' 题。' +
           (missed.length ? '其余考点可回讲义核对。' : '过一段时间再测一次。'),
       );
-      session.append(el('h2', '本轮完成'), copy);
+      session.append(el('h2', '本轮完成'), track, copy);
       s.ids.forEach((id, i) => {
         const q = bank.get(id)!;
         const a = s.answers[i]!;
@@ -324,10 +336,11 @@ mountOnPage((signal) => {
         el('h2', '第 ' + (s.index + 1) + ' / ' + s.ids.length + ' 题'),
         button('暂停', () => switchMode('read')),
       );
-      session.append(line, box);
+      session.append(line, track, box);
       drawTask(box, q.variant, a, {
         save: () => save(),
         finish(outcome) {
+          marks[s.index]!.dataset.answer = outcome;
           data.records[q.id] = review(data.records[q.id], outcome, Date.now());
           save();
           stats();

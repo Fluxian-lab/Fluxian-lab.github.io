@@ -1,12 +1,15 @@
 ---
+import EngravedMotion from './EngravedMotion.astro';
 interface Props {
   id: string;
 }
 const { id } = Astro.props;
 ---
 
+<EngravedMotion />
 <svg
   class="topic-glyph"
+  data-etch
   viewBox="0 0 80 80"
   fill="none"
   aria-hidden="true"
@@ -19,9 +22,9 @@ const { id } = Astro.props;
     id === 'computational-chemistry' && (
       <>
         {[0, 60, 120].map((a) => (
-          <ellipse cx="40" cy="40" rx="34" ry="13" transform={`rotate(${a} 40 40)`} />
+          <ellipse data-draw pathLength="100" cx="40" cy="40" rx="34" ry="13" transform={`rotate(${a} 40 40)`} />
         ))}
-        <circle cx="40" cy="40" r="4" fill="currentColor" />
+        <circle data-move="scale(1.45)" cx="40" cy="40" r="4" fill="currentColor" />
         <circle cx="57" cy="11" r="3" fill="var(--coal)" />
       </>
     )
@@ -29,7 +32,7 @@ const { id } = Astro.props;
   {
     id === 'molecular-geometry' && (
       <>
-        <path d="M40 8 8 63 72 63Z M40 8V43L8 63 M40 43 72 63" />
+        <path data-draw pathLength="100" d="M40 8 8 63 72 63Z M40 8V43L8 63 M40 43 72 63" />
         <path d="M40 43 21 29M40 43 59 29" stroke-dasharray="2 4" />
         {[
           [40, 8],
@@ -37,7 +40,7 @@ const { id } = Astro.props;
           [8, 63],
           [72, 63],
         ].map(([cx, cy]) => (
-          <circle {cx} {cy} r="4" fill="var(--coal)" />
+          <circle data-move="scale(1.35)" {cx} {cy} r="4" fill="var(--coal)" />
         ))}
       </>
     )
@@ -45,27 +48,31 @@ const { id } = Astro.props;
   {
     id === 'ai-agents' && (
       <>
-        <path d="M8 40 40 8 72 40 40 72ZM22 40 40 22 58 40 40 58Z M8 40H72 M40 8V72" />
+        <path data-draw pathLength="100" d="M8 40 40 8 72 40 40 72ZM22 40 40 22 58 40 40 58Z M8 40H72 M40 8V72" />
         {[
           [40, 8],
           [40, 72],
           [8, 40],
           [72, 40],
         ].map(([cx, cy]) => (
-          <circle {cx} {cy} r="4" fill="var(--coal)" />
+          <circle data-move="scale(1.35)" {cx} {cy} r="4" fill="var(--coal)" />
         ))}
-        <circle cx="40" cy="40" r="4" fill="currentColor" />
+        <circle data-move="scale(1.45)" cx="40" cy="40" r="4" fill="currentColor" />
       </>
     )
   }
   {
     id === 'research-workflows' && (
       <>
-        <path d="M9 35V16H47 M42 11 47 16 42 21M71 45V64H33M38 59 33 64 38 69 M20 51 34 37M46 43 60 29" />
+        <path
+          data-draw
+          pathLength="100"
+          d="M9 35V16H47 M42 11 47 16 42 21M71 45V64H33M38 59 33 64 38 69 M20 51 34 37M46 43 60 29"
+        />
         <>
           <circle cx="16" cy="56" r="9" />
           <circle cx="64" cy="24" r="9" />
-          <path d="M40 28 52 40 40 52 28 40Z" fill="var(--coal)" />
+          <path data-draw pathLength="100" d="M40 28 52 40 40 52 28 40Z" fill="var(--coal)" />
         </>
       </>
     )
@@ -73,14 +80,22 @@ const { id } = Astro.props;
   {
     id === 'education-tools' && (
       <>
-        <path d="M40 24Q26 15 12 17V56Q26 54 40 63Q54 54 68 56V17Q54 15 40 24V63 M6 24V63Q22 61 36 68M74 24V63Q58 61 44 68 M19 28L32 31M19 36 32 39 M19 44 28 46M48 38 53 43 62 31" />
+        <path
+          data-draw
+          pathLength="100"
+          d="M40 24Q26 15 12 17V56Q26 54 40 63Q54 54 68 56V17Q54 15 40 24V63 M6 24V63Q22 61 36 68M74 24V63Q58 61 44 68 M19 28L32 31M19 36 32 39 M19 44 28 46M48 38 53 43 62 31"
+        />
       </>
     )
   }
   {
     id === 'spatial-design' && (
       <>
-        <path d="M40 6 69 22V57L40 74 11 57V22Z M11 22 40 40 69 22 M40 40V74 M11 57 40 40 M69 57 40 40" />
+        <path
+          data-draw
+          pathLength="100"
+          d="M40 6 69 22V57L40 74 11 57V22Z M11 22 40 40 69 22 M40 40V74 M11 57 40 40 M69 57 40 40"
+        />
         <path d="M40 6V40 M11 39 40 56 69 39 40 22Z" stroke-dasharray="3 4" />
       </>
     )
@@ -88,13 +103,17 @@ const { id } = Astro.props;
   {
     id === 'chemical-engineering' && (
       <>
-        <path d="M27 23a13 13 0 0 1 26 0V57a13 13 0 0 1 -26 0Z M27 40H6 M40 10V4H66V24H53 M40 70V76H66V54H53" />
+        <path
+          data-draw
+          pathLength="100"
+          d="M27 23a13 13 0 0 1 26 0V57a13 13 0 0 1 -26 0Z M27 40H6 M40 10V4H66V24H53 M40 70V76H66V54H53"
+        />
         {[24, 35, 46, 57].map((y, i) => (
-          <path d={i % 2 ? `M53 ${y}h-20v-5` : `M27 ${y}h20v-5`} />
+          <path data-draw pathLength="100" d={i % 2 ? `M53 ${y}h-20v-5` : `M27 ${y}h20v-5`} />
         ))}
         <>
-          <circle cx="66" cy="14" r="6" fill="var(--coal)" />
-          <circle cx="66" cy="65" r="6" fill="var(--coal)" />
+          <circle data-move="scale(1.28)" cx="66" cy="14" r="6" fill="var(--coal)" />
+          <circle data-move="scale(1.28)" cx="66" cy="65" r="6" fill="var(--coal)" />
         </>
       </>
     )
@@ -104,19 +123,19 @@ const { id } = Astro.props;
       <>
         {[17, 40, 63].map((y) => (
           <g>
-            <path d={`M12 ${y}L40 12 M12 ${y}L40 40 M12 ${y}L40 68`} opacity=".75" />
+            <path data-draw pathLength="100" d={`M12 ${y}L40 12 M12 ${y}L40 40 M12 ${y}L40 68`} opacity=".75" />
             <circle cx="12" cy={y} r="4" fill="var(--coal)" />
           </g>
         ))}
         {[12, 40, 68].map((y) => (
           <g>
-            <path d={`M40 ${y}L68 26M40 ${y}L68 54`} />
+            <path data-draw pathLength="100" d={`M40 ${y}L68 26M40 ${y}L68 54`} />
             <circle cx="40" cy={y} r="4" fill="var(--coal)" />
           </g>
         ))}
         <>
-          <circle cx="68" cy="26" r="4" fill="currentColor" />
-          <circle cx="68" cy="54" r="4" fill="currentColor" />
+          <circle data-move="scale(1.36)" cx="68" cy="26" r="4" fill="currentColor" />
+          <circle data-move="scale(1.36)" cx="68" cy="54" r="4" fill="currentColor" />
         </>
       </>
     )

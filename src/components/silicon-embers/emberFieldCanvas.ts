@@ -341,6 +341,12 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
     draw(0, 0, false);
   };
 
+  // On long articles the field is a faint watermark. Preserve the static
+  // composition, then wake it as soon as the cover becomes visible again.
+  const isReading = () =>
+    sharedBackground &&
+    (sharedBackground.getAttribute('data-gravity-profile') !== 'home' ||
+      document.querySelector('.editorial-home[data-cover-away]'));
   const shouldAnimate = () => !destroyed && !document.hidden && isIntersecting && !suspended() && !motionDisabled();
 
   const queueFrame = () => {
@@ -384,7 +390,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
       return;
     }
 
-    if (motionDisabled()) {
+    if (motionDisabled() || isReading()) {
       scrollEnergy = 0;
       renderStatic();
     } else if (!document.hidden && isIntersecting) {
@@ -403,7 +409,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   const handleMotionChange = () => {
     clearWarmStartTimers();
     syncAnimation();
-    if (motionDisabled() || suspended()) return;
+    if (motionDisabled() || suspended() || isReading()) return;
 
     for (const delay of [96, 192]) {
       warmStartTimers.push(
@@ -439,7 +445,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   const handleThemeApplied = () => {
     // The running particle loop already reads the theme on each frame. Only
     // a static scene needs a repaint; restarting a live loop clears its snow.
-    if (motionDisabled()) syncAnimation();
+    if (motionDisabled() || isReading()) syncAnimation();
   };
   const intersectionObserver =
     'IntersectionObserver' in window
@@ -461,6 +467,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('fluxian:preferences', handleMotionChange);
+    window.removeEventListener('fluxian:cover-change', syncAnimation);
     window.removeEventListener('fluxian:theme-applied', handleThemeApplied);
     window.removeEventListener('fluxian:gravity-visibility', handleMotionChange);
     window.removeEventListener('pageshow', handleVisibilityChange);
@@ -478,6 +485,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   document.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('fluxian:preferences', handleMotionChange);
+  window.addEventListener('fluxian:cover-change', syncAnimation);
   window.addEventListener('fluxian:theme-applied', handleThemeApplied);
   window.addEventListener('fluxian:gravity-visibility', handleMotionChange);
   window.addEventListener('pageshow', handleVisibilityChange);

@@ -1,4 +1,5 @@
 ---
+import ProjectPlate from './ProjectPlate.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getProfile } from '../../lib/resumeData';
 import { routePath } from '../../lib/siteRoutes';
@@ -129,8 +130,20 @@ const copy = isZh
 <BaseLayout title={`${copy.h1} | ${isZh ? '方绪杰' : 'Xujie Fang'}`} description={project.summary} lang={lang}>
   <section class="hero">
     <div class="container">
+      <div class="detail-study"><ProjectPlate id="chemexam" /></div>
       <p class="eyebrow">{copy.eyebrow}</p>
-      <h1>{copy.h1}</h1>
+      <h1>
+        {
+          isZh ? (
+            <>
+              {copy.h1.slice(0, 4)}
+              <span class="tool-name">{copy.h1.slice(4)}</span>
+            </>
+          ) : (
+            copy.h1
+          )
+        }
+      </h1>
       <div class="hero-actions">
         <a class="btn primary" href={releaseUrl} target="_blank" rel="noopener noreferrer">{copy.release} ↗</a>
         <a class="btn" href={routePath('projects', lang)}>{copy.back}</a>
@@ -210,6 +223,19 @@ const copy = isZh
 </BaseLayout>
 
 <style>
+  .detail-study {
+    float: right;
+    width: min(25%, 14rem);
+    margin-left: 4%;
+    color: var(--secondary);
+  }
+  .tool-name {
+    display: inline-block;
+  }
+  .hero-actions {
+    clear: both;
+  }
+
   .project-facts {
     display: grid;
     grid-template-columns: 1fr 1.7fr 1fr;

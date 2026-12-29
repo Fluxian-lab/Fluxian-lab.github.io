@@ -170,7 +170,10 @@ function initializeReading(panel: HTMLElement, prose: HTMLElement, signal: Abort
     progress.value = value;
     if (project) return;
     const percent = Math.round(value) + '%';
-    if (indicator && indicator.textContent !== percent) indicator.textContent = percent;
+    if (indicator && indicator.textContent !== percent) {
+      indicator.textContent = percent;
+      indicator.style.setProperty('--read', percent);
+    }
     if (active !== next) {
       outlineLinks[active]?.removeAttribute('aria-current');
       active = next;

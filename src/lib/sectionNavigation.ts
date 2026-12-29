@@ -72,7 +72,11 @@ export function sectionNavigation(signal: AbortSignal) {
       );
       index = anchored >= 0 ? anchored : entries.length - 1;
     }
-    home?.toggleAttribute('data-cover-away', scroll > 42);
+    const away = phone && scroll > 42;
+    if (home && home.hasAttribute('data-cover-away') !== away) {
+      home.toggleAttribute('data-cover-away', away);
+      window.dispatchEvent(new Event('fluxian:cover-change'));
+    }
     home?.toggleAttribute('data-reading', scroll > innerHeight * 0.35);
     dock?.toggleAttribute('data-docked', Boolean(docked));
     if (index === active && previousWidth === width) return;

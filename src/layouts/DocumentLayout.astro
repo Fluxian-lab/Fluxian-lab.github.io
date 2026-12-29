@@ -115,6 +115,8 @@ const ogImageUrl = ogImagePath ? absoluteUrl(ogImagePath) : undefined;
     <link rel="stylesheet" href="/assets/fonts/serif/source-serif-4/wght.css" />
     <link rel="stylesheet" href="/assets/fonts/serif/source-serif-4/wght-italic.css" />
     <link rel="stylesheet" href="/assets/fonts/serif/noto-serif-sc/wght.css" />
+    {gravityProfile && <link rel="stylesheet" href="/styles/voyage.css" />}
+    {gravityProfile && <script is:inline defer src="/scripts/voyage.js" />}
     <PwaRuntime />
   </head>
   <body
@@ -122,6 +124,7 @@ const ogImageUrl = ogImagePath ? absoluteUrl(ogImagePath) : undefined;
     data-site-gravity={gravityProfile}
     style={gravityProfile ? `--gravity-profile-strength: ${gravityProfiles[gravityProfile]}` : undefined}
   >
+    {gravityProfile && <div class="fx-flight" aria-hidden="true" />}
     {gravityProfile && <GravityBackground profile={gravityProfile} />}
     <slot />
     {

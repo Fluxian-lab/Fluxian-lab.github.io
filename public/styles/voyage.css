@@ -1,0 +1,401 @@
+/* A single fixed registration point is captured along with the page. The expanding
+   front is a small vector sprite, not a second full-screen animation canvas. */
+@view-transition {
+  navigation: auto;
+}
+:root {
+  --gate-x: 50vw;
+  --gate-y: 40vh;
+  --gate-radius: 145vmax;
+  --gate-zoom: 10;
+  --fx-pulse: #ebb974;
+  --flight-time: 510ms;
+  --flight-curve: cubic-bezier(0.21, 0.61, 0.2, 1);
+}
+html:not([data-theme='dark']) {
+  --fx-pulse: #315f81;
+}
+.fx-flight,
+.fx-contact-spark,
+.fx-reticle,
+.fx-needle {
+  display: none;
+  pointer-events: none;
+  user-select: none;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .fx-flight {
+    position: fixed;
+    display: block;
+    width: 2px;
+    height: 2px;
+    left: 0;
+    top: 0;
+    z-index: 900;
+    view-transition-name: fx-wave;
+    background: url(/assets/orbital-front.svg) 0 0/0 0 no-repeat;
+  }
+  .fx-flight[data-pulse] {
+    width: 384px !important;
+    height: 384px !important;
+    top: calc(var(--gate-y) - 192px) !important;
+    left: calc(var(--gate-x) - 192px) !important;
+    background: center/contain url('/assets/orbital-front.svg') no-repeat;
+    opacity: 0;
+  }
+  :root .gravity-background[data-astro-transition-scope] {
+    view-transition-name: none;
+  }
+  :root .sa-nav:not([data-scroll-hidden]) {
+    view-transition-name: fx-header;
+  }
+  [data-flight-art] {
+    view-transition-name: fx-plate;
+  }
+  html::view-transition,
+  html::view-transition-group(*),
+  html::view-transition-image-pair(*),
+  html::view-transition-old(*),
+  html::view-transition-new(*) {
+    pointer-events: none;
+  }
+  html::view-transition-group(root) {
+    animation-duration: var(--flight-time);
+  }
+  html::view-transition-old(root),
+  html::view-transition-new(root) {
+    mix-blend-mode: normal;
+    transform-origin: var(--gate-x) var(--gate-y);
+    animation: fx-approach var(--flight-time) var(--flight-curve) both;
+  }
+  html::view-transition-new(root) {
+    z-index: 1;
+    animation-name: fx-land;
+  }
+  html::view-transition-group(fx-wave) {
+    background: center/contain url('/assets/orbital-front.svg') no-repeat;
+    width: 384px;
+    height: 384px;
+    transform-origin: center center;
+    inset: calc(var(--gate-y) - 192px) auto auto calc(var(--gate-x) - 192px);
+    z-index: 6;
+    animation: fx-bow var(--flight-time) var(--flight-curve) both;
+  }
+  html::view-transition-old(fx-wave),
+  html::view-transition-new(fx-wave) {
+    animation: none;
+    opacity: 0;
+  }
+  html::view-transition-group(fx-header) {
+    z-index: 8;
+    animation-duration: 210ms;
+  }
+  html::view-transition-old(fx-header) {
+    animation: none;
+    opacity: 0;
+  }
+  html::view-transition-new(fx-header) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html::view-transition-group(fx-pointer) {
+    z-index: 9;
+    animation-duration: 385ms;
+    animation-timing-function: cubic-bezier(0.21, 0.67, 0.2, 1.12);
+  }
+  html::view-transition-group(fx-index) {
+    z-index: 3;
+    animation-duration: 450ms;
+    animation-timing-function: var(--flight-curve);
+  }
+  html::view-transition-group(fx-plate) {
+    z-index: 7;
+    animation-duration: 560ms;
+    animation-timing-function: cubic-bezier(0.25, 0.82, 0.25, 1);
+  }
+  html::view-transition-new(fx-plate),
+  html::view-transition-old(fx-plate) {
+    animation-duration: 420ms;
+  }
+  html[data-flight='back']::view-transition-new(root) {
+    animation: fx-return var(--flight-time) var(--flight-curve) both;
+    z-index: 0;
+  }
+  html[data-flight='back']::view-transition-old(root) {
+    animation: fx-land var(--flight-time) cubic-bezier(0.66, 0.02, 0.96, 0.38) reverse both;
+    z-index: 1;
+  }
+  html[data-flight='back']::view-transition-group(fx-wave) {
+    animation-direction: reverse;
+    animation-timing-function: cubic-bezier(0.66, 0.02, 0.96, 0.38);
+  }
+  html:not([data-theme='dark'])::view-transition-group(fx-wave) {
+    filter: grayscale(1) sepia(1) hue-rotate(165deg) brightness(0.64);
+  }
+  html[data-fx-compact]::view-transition-group(fx-wave) {
+    display: none;
+  }
+  html[data-fx-compact]::view-transition-new(root) {
+    animation: fx-return 195ms ease both;
+    z-index: 1;
+  }
+  html[data-fx-compact]::view-transition-old(root) {
+    animation: none;
+    z-index: 0;
+  }
+  html[data-fx-compact]::view-transition-group(root) {
+    animation-duration: 195ms;
+  }
+  @keyframes fx-land {
+    from {
+      clip-path: circle(0px at var(--gate-x) var(--gate-y));
+      transform: scale(1.047);
+    }
+    to {
+      clip-path: circle(var(--gate-radius) at var(--gate-x) var(--gate-y));
+      transform: scale(1);
+    }
+  }
+  @keyframes fx-bow {
+    from {
+      transform: scale(0.025);
+      opacity: 0.82;
+    }
+    to {
+      transform: scale(var(--gate-zoom));
+      opacity: 0;
+    }
+  }
+  @keyframes fx-approach {
+    from {
+      transform: none;
+    }
+    to {
+      transform: scale(0.963);
+      opacity: 0.28;
+    }
+  }
+  @keyframes fx-return {
+    from {
+      opacity: 0.4;
+      transform: scale(0.978);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  :root[data-depart] .sa-nav::before {
+    content: '';
+    position: absolute;
+    height: 1px;
+    bottom: -1px;
+    left: 0;
+    right: 0;
+    transform-origin: left;
+    background: var(--fx-pulse);
+    animation: fx-route-line 1.8s cubic-bezier(0.04, 0.75, 0.25, 0.96) both;
+    pointer-events: none;
+  }
+  @keyframes fx-route-line {
+    from {
+      transform: scaleX(0.001);
+    }
+    to {
+      transform: scaleX(0.92);
+    }
+  }
+  .sa-nav .primary-nav {
+    position: relative;
+  }
+  .fx-needle {
+    view-transition-name: fx-pointer;
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 6px;
+    height: 6px;
+    background: var(--fx-pulse);
+    opacity: 0;
+    transition:
+      transform 0.44s cubic-bezier(0.22, 0.88, 0.24, 1.16),
+      opacity 0.18s;
+  }
+  .fx-contact-spark {
+    display: block;
+    position: fixed;
+    width: 54px;
+    height: 54px;
+    translate: -50% -50%;
+    border-radius: 50%;
+    z-index: 9999;
+    color: var(--fx-pulse);
+    border: 1px solid currentColor;
+    opacity: 0;
+  }
+  .fx-contact-spark:before,
+  .fx-contact-spark:after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 1px dashed currentColor;
+    border-radius: 50%;
+    opacity: 0.8;
+  }
+  .fx-contact-spark:after {
+    inset: -3px;
+    border-width: 2px;
+    border-style: solid;
+    border-color: currentColor transparent;
+    rotate: -22deg;
+  }
+  .fx-reticle {
+    display: block;
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: min(95%, 65vh);
+    aspect-ratio: 1;
+    opacity: 0;
+    background: center/contain url('/assets/orbital-front.svg') no-repeat;
+  }
+  html:not([data-theme='dark']) .fx-reticle {
+    filter: grayscale(1) sepia(1) hue-rotate(170deg) brightness(0.65);
+  }
+  #stage :is(.tools button, #lenses button),
+  #tabs button,
+  #nav button,
+  #quick button,
+  #bench button,
+  #play {
+    transition:
+      transform 0.2s ease,
+      color 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+  #stage :is(.tools button, #lenses button):active,
+  #tabs button:active,
+  #quick button:active,
+  #bench button:active,
+  #play:active {
+    transform: scale(0.94);
+  }
+  #stage #layerMenu:not([hidden]) {
+    animation: fx-menu 0.22s ease-out;
+  }
+  @keyframes fx-menu {
+    from {
+      translate: 0 -5px;
+      opacity: 0.25;
+    }
+  }
+  #stage #play svg,
+  .sa-nav .brand-mark svg,
+  .sidebar-contact button svg,
+  .sa-footer button svg,
+  .fx-theme-toggle svg,
+  .sa-nav .search-trigger svg {
+    transition: transform 0.42s cubic-bezier(0.18, 0.82, 0.25, 1.18);
+  }
+  :is(.sa-brand, .sidebar-contact button, .sa-footer button):is(:hover, :focus-visible, :active) svg {
+    transform: translateY(-2px) scale(1.12);
+  }
+  .sa-nav .fx-theme-toggle:is(:hover, :focus-visible) svg {
+    transform: rotate(32deg) scale(1.08);
+  }
+  .sa-nav .search-trigger:is(:hover, :focus-visible) svg {
+    transform: scale(1.22) rotate(-10deg);
+  }
+  .section-links a:active,
+  .primary-nav a:active,
+  .topic-links a:active {
+    scale: 0.96;
+  }
+  .section-links a,
+  .primary-nav a,
+  .topic-links a {
+    transition:
+      scale 0.18s ease,
+      color 0.18s ease,
+      background-color 0.18s ease;
+  }
+  #fluxian-command .command-item[data-selected]::after {
+    animation: fx-search-arrow 0.24s ease-out;
+  }
+  @keyframes fx-search-arrow {
+    from {
+      translate: -7px 0;
+      opacity: 0.4;
+    }
+  }
+  dialog[open]:not([data-orbit-dialog])::backdrop {
+    animation: fx-backdrop 0.21s ease;
+  }
+  @keyframes fx-backdrop {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (max-width: 900px) {
+    :root {
+      --flight-time: 430ms;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+  html::view-transition-group(*),
+  html::view-transition-old(*),
+  html::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .material-card:has(.material-open)::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    height: 1px;
+    left: 0;
+    right: 0;
+    background: var(--fx-pulse);
+    transform-origin: left;
+    scale: 0 1;
+    pointer-events: none;
+    transition: scale 420ms var(--flight-curve);
+  }
+  .material-open span,
+  .lightbox-nav,
+  .viewer-actions button,
+  .reading-tools button {
+    transition:
+      translate 0.31s var(--flight-curve),
+      scale 0.2s ease;
+  }
+  .material-card:has(.material-open:is(:focus-visible, :active))::after {
+    scale: 1 1;
+  }
+  .material-open:is(:focus-visible, :active) span {
+    translate: 4px;
+  }
+  .lightbox-nav:active,
+  .viewer-actions button:active,
+  .reading-tools button:active {
+    scale: 0.92;
+  }
+  @media (hover: hover) {
+    .material-card:has(.material-open:hover)::after {
+      scale: 1 1;
+    }
+    .material-open:hover span {
+      translate: 4px;
+    }
+  }
+}

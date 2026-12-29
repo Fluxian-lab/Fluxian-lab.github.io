@@ -227,6 +227,31 @@ mountOnPage((signal) => {
     },
     { signal },
   );
+  // Show the hand-off to the browser without assuming a download finished.
+  library.addEventListener(
+    'click',
+    (event) => {
+      if (
+        !(event.target instanceof Element) ||
+        document.documentElement.dataset.motion === 'off' ||
+        matchMedia('(prefers-reduced-motion:reduce)').matches
+      )
+        return;
+      const arrow = event.target.closest('a[download]')?.querySelector('[data-download-arrow]');
+      if (!arrow) return;
+      arrow.getAnimations().forEach((a) => a.cancel());
+      arrow.animate(
+        [
+          { transform: 'translateY(0)' },
+          { transform: 'translateY(4px)', opacity: 0.15, offset: 0.48 },
+          { transform: 'translateY(-4px)', opacity: 0, offset: 0.5 },
+          { transform: 'translateY(0)', opacity: 1 },
+        ],
+        { duration: 410, easing: 'ease-out' },
+      );
+    },
+    { signal },
+  );
   for (const row of rows) {
     row.querySelector('[data-study-copy]')?.addEventListener(
       'click',

@@ -718,3 +718,122 @@
     display: none;
   }
 }
+
+/* Chapter progress and one mark per question in the current round. */
+@media screen {
+  .fx-index nav a {
+    position: relative;
+  }
+  .fx-index nav a::after,
+  .fx-study .fx-modes button[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+  }
+  .fx-index nav a::after {
+    transform: scaleX(var(--answered, 0));
+  }
+  .fx-study .fx-modes button[aria-pressed='true'] {
+    position: relative;
+    border-bottom-color: transparent;
+  }
+  .fx-round-track {
+    display: flex;
+    gap: clamp(2px, 0.6vw, 5px);
+    margin: 14px 0 20px;
+    align-items: center;
+  }
+  .fx-round-track i {
+    position: relative;
+    height: 3px;
+    background: var(--study-line);
+    flex: 1;
+  }
+  .fx-round-track i[data-answer] {
+    background: var(--accent);
+  }
+  .fx-round-track i[data-answer]:not([data-answer='correct']) {
+    background: repeating-linear-gradient(115deg, var(--accent) 0 2px, transparent 2px 4px);
+  }
+  .fx-round-track i.current::after {
+    content: '';
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    inset: 50% auto auto 50%;
+    background: var(--accent);
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+  .fx-result[data-outcome='correct'] > strong:first-child::before {
+    content: '';
+    display: inline-block;
+    width: 0.75em;
+    height: 0.4em;
+    margin-right: 0.65em;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-0.23em) rotate(-45deg);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .fx-index nav a::after {
+    transition: transform 0.45s var(--fx-ease);
+  }
+  html:not([data-motion='off']) .fx-study :is(.fx-choice, .fx-step, .fx-index nav a) {
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+  html:not([data-motion='off']) .fx-study .fx-modes button[aria-pressed='true']::after {
+    animation: study-underline 0.32s var(--fx-ease);
+  }
+  html:not([data-motion='off'])
+    .fx-study
+    :is(.fx-result:focus, .fx-hint:not(:empty), .fx-rubric, .fx-warning:not(:empty)) {
+    animation: study-answer 0.26s var(--fx-ease);
+  }
+  html:not([data-motion='off']) .fx-study .fx-result:focus > strong:first-child::before {
+    animation: study-check 0.32s var(--fx-ease);
+  }
+  html[data-motion='full'] .fx-study .fx-session > [data-variant] {
+    animation: study-turn 0.31s var(--fx-ease);
+    transform-origin: top;
+  }
+  html[data-motion='full'] .fx-round-track i.current::after {
+    animation: study-marker 0.46s var(--fx-ease);
+  }
+}
+@keyframes study-underline {
+  from {
+    transform: scaleX(0.15);
+  }
+}
+@keyframes study-answer {
+  from {
+    opacity: 0.5;
+    transform: translateY(-5px);
+  }
+}
+@keyframes study-turn {
+  from {
+    opacity: 0.52;
+    transform: perspective(950px) rotateX(-3deg) translateY(8px);
+  }
+}
+@keyframes study-marker {
+  from {
+    transform: translate(-50%, -50%) rotate(-135deg) scale(1.65);
+  }
+}
+@keyframes study-check {
+  from {
+    transform: translateY(-0.25em) rotate(-80deg) scale(0.2);
+  }
+  65% {
+    transform: translateY(-0.23em) rotate(-40deg) scale(1.15);
+  }
+}
