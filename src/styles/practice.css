@@ -1,6 +1,17 @@
-/* Keep the existing sky behind the lecture without obscuring fine text. */
-body:has(.fx-study) .gravity-background {
-  --gravity-profile-strength: 0.16;
+/* A reading surface keeps formulas clear while the shared sky stays intact. */
+@media screen {
+  .sa-shell .fx-study {
+    --inset: clamp(12px, 3vw, 36px);
+    width: min(100%, calc(1050px + 2 * var(--inset)));
+    padding-inline: var(--inset);
+    background-color: color-mix(in srgb, var(--bg) 84%, transparent);
+  }
+}
+@media screen and (max-width: 800px) {
+  .sa-shell .fx-study {
+    width: calc(100% + 2 * var(--inset));
+    margin-inline: calc(-1 * var(--inset));
+  }
 }
 .fx-study {
   --study-tint: color-mix(in srgb, var(--accent) 7%, transparent);
