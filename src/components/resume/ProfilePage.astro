@@ -56,23 +56,25 @@ const copy = isZh
 <BaseLayout title={copy.title} description={copy.description} lang={lang}>
   <div class="container profile-layout">
     <aside class="profile-hero" id="about">
-      <p class="profile-kicker">ACADEMIC PROFILE</p>
-      <h1>{data.person.name}</h1>
-      <p class="subtitle">{data.education.school} · {data.education.major}</p>
-      <div class="profile-card-copy" id="contact">
-        <button type="button" data-contact-dialog="contact-email" aria-haspopup="dialog">{data.person.email}</button>
-        <button type="button" data-contact-dialog="contact-github" aria-haspopup="dialog">GitHub ↗</button>
-      </div>
-      <div class="profile-actions no-print">
-        {
-          common.person.resumePdf && (
-            <a href={common.person.resumePdf} download>
-              {isZh ? '下载简历 PDF' : 'Download CV (PDF)'} ↓
-            </a>
-          )
-        }
-        <a href={`${base}/resume-academic`}>{isZh ? '科研简历' : 'Curriculum vitae'} ↗</a>
-        <a href={`${base}/materials#evidence`}>{isZh ? '证明材料' : 'Certificates'} ↗</a>
+      <div class="profile-intro">
+        <p class="profile-kicker">ACADEMIC PROFILE</p>
+        <h1>{data.person.name}</h1>
+        <p class="subtitle">{data.education.school} · {data.education.major}</p>
+        <div class="profile-card-copy" id="contact">
+          <button type="button" data-contact-dialog="contact-email" aria-haspopup="dialog">{data.person.email}</button>
+          <button type="button" data-contact-dialog="contact-github" aria-haspopup="dialog">GitHub ↗</button>
+        </div>
+        <div class="profile-actions no-print">
+          {
+            common.person.resumePdf && (
+              <a href={common.person.resumePdf} download>
+                {isZh ? '下载简历 PDF' : 'Download CV (PDF)'} ↓
+              </a>
+            )
+          }
+          <a href={`${base}/resume-academic`}>{isZh ? '科研简历' : 'Curriculum vitae'} ↗</a>
+          <a href={`${base}/materials#evidence`}>{isZh ? '证明材料' : 'Certificates'} ↗</a>
+        </div>
       </div>
       <nav class="section-nav" aria-label={isZh ? '简历章节' : 'Profile sections'}>
         <a href="#research">{copy.research}</a>
@@ -199,37 +201,6 @@ const copy = isZh
   </div>
 </BaseLayout>
 
-<script>
-  import { mountOnPage } from '../../lib/pageLifecycle';
-
-  mountOnPage((signal) => {
-    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.profile-hero .section-nav a'));
-    const targets = links.map((link) => document.getElementById(link.hash.slice(1)));
-    let queued = false;
-    const update = () => {
-      queued = false;
-      let active = 0;
-      targets.forEach((section, index) => {
-        if (section && section.getBoundingClientRect().top < innerHeight * 0.35) active = index;
-      });
-      if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) active = links.length - 1;
-      links.forEach((link, index) => {
-        if (index === active) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
-    };
-    const schedule = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(update);
-    };
-    addEventListener('scroll', schedule, { passive: true, signal });
-    addEventListener('resize', schedule, { signal });
-    addEventListener('hashchange', schedule, { signal });
-    schedule();
-  });
-</script>
-
 <style>
   .profile-layout {
     display: grid;
@@ -349,7 +320,6 @@ const copy = isZh
   .profile-sections > section {
     min-width: 0;
     padding: 0;
-    scroll-margin-top: 96px;
   }
 
   .profile-sections :global(.fx-anchor) {
@@ -506,6 +476,7 @@ const copy = isZh
     }
 
     .profile-hero {
+      display: contents;
       position: static;
       max-height: none;
       overflow: visible;

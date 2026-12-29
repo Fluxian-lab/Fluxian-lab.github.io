@@ -134,10 +134,11 @@ const copiedLabel = zh ? '已复制' : 'Copied';
     const open = (id: string, trigger?: HTMLElement) => {
       const dialog = document.getElementById(id);
       if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute('data-contact-modal')) return;
-      if (dialog.open || document.querySelector('[data-contact-modal][open]')) return;
+      if (dialog.open || document.querySelector('dialog[open]')) return;
       opener = trigger;
       scrollOrigin = { x: window.scrollX, y: window.scrollY };
       dialog.showModal();
+      dialog.scrollTop = 0;
       if (scrollOrigin) window.scrollTo({ left: scrollOrigin.x, top: scrollOrigin.y, behavior: 'instant' });
     };
     document.querySelectorAll<HTMLElement>('[data-contact-dialog]').forEach((trigger) => {
@@ -167,19 +168,29 @@ const copiedLabel = zh ? '已复制' : 'Copied';
         },
         { signal },
       );
+      const outside = (event: MouseEvent) => {
+        const rect = dialog.getBoundingClientRect();
+        return (
+          event.target === dialog &&
+          (event.clientX < rect.left ||
+            event.clientX > rect.right ||
+            event.clientY < rect.top ||
+            event.clientY > rect.bottom)
+        );
+      };
+      let backdrop = false;
+      dialog.addEventListener(
+        'pointerdown',
+        (event) => {
+          backdrop = outside(event);
+        },
+        { signal },
+      );
       dialog.addEventListener(
         'click',
         (event) => {
-          if (event.target !== dialog) return;
-          const rect = dialog.getBoundingClientRect();
-          if (
-            event.clientX < rect.left ||
-            event.clientX > rect.right ||
-            event.clientY < rect.top ||
-            event.clientY > rect.bottom
-          ) {
-            close(dialog);
-          }
+          if (backdrop && outside(event)) close(dialog);
+          backdrop = false;
         },
         { signal },
       );
@@ -231,6 +242,7 @@ const copiedLabel = zh ? '已复制' : 'Copied';
   }
 
   h2 {
+    padding-inline: 18px;
     margin: 0 0 16px;
     font-size: 1.2rem;
   }
@@ -280,14 +292,35 @@ const copiedLabel = zh ? '已复制' : 'Copied';
     color: var(--ink);
   }
 
+  .contact-dialog :global(.manual-copy) {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    min-height: 44px;
+    border: 1px solid var(--accent);
+    padding: 8px;
+    color: var(--ink);
+    background: var(--bg);
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  .contact-dialog form {
+    position: sticky;
+    top: 0;
+    height: 0;
+    z-index: 1;
+  }
+
   .close-dialog {
     position: absolute;
-    top: 4px;
-    right: 4px;
+    top: -28px;
+    right: -20px;
     width: 44px;
     height: 44px;
     border: 0;
-    background: transparent;
+    background: var(--brand-modal);
+    border-radius: var(--radius-control);
     color: inherit;
     font: inherit;
     font-size: 24px;
@@ -323,5 +356,4 @@ const copiedLabel = zh ? '已复制' : 'Copied';
       width: min(100%, 180px);
     }
   }
-
 </style>

@@ -1063,192 +1063,226 @@ body main aside{overflow:hidden}
   }
 
   #fluxian-command {
-    width: min(560px, calc(100% - 32px));
-    max-height: min(720px, 85dvh);
+    --panel-height: var(--command-height, 100dvh);
+    --panel-inset: min(12dvh, 108px);
+    position: fixed;
+    inset: calc(var(--command-top, 0px) + var(--panel-inset)) 0 auto;
+    margin: 0 auto;
+    width: min(600px, 100% - 32px);
+    max-width: 100%;
+    max-height: min(694px, var(--panel-height) - var(--panel-inset) - 12px);
+    overflow: hidden;
+    overscroll-behavior: contain;
     border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 16px;
+    border-radius: 6px;
+    padding: 10px 16px 12px;
     background: var(--brand-modal);
-    backdrop-filter: blur(24px);
+    --accent: var(--brand);
     color: var(--ink);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+    font: 16px/1.55 var(--book);
   }
-
+  @media screen {
+    #fluxian-command[open] {
+      display: flex;
+      flex-direction: column;
+    }
+  }
   #fluxian-command::backdrop {
     background: rgba(8, 10, 11, 0.6);
   }
-
-  .command-heading,
-  .command-footer,
-  .command-input {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .command-heading h2 {
+  /* Give the dialog a name without repeating the search field's label. */
+  #fluxian-command h2 {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
     margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
   }
-
-  .command-heading button {
-    display: grid;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font-size: 1.4rem;
-    cursor: pointer;
+  #fluxian-command .command-bar,
+  #fluxian-command .command-notice,
+  #fluxian-command .command-footer,
+  #fluxian-command .command-input {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
   }
-
-  .command-input {
-    justify-content: flex-start;
-    margin-block: 8px 12px;
+  #fluxian-command .command-bar {
     border-bottom: 1px solid var(--line);
-    padding: 0 8px;
-    color: var(--secondary);
+    padding-bottom: 4px;
   }
-
+  #fluxian-command .command-bar:focus-within {
+    border-color: var(--accent);
+  }
+  #fluxian-command .command-input {
+    flex: 1;
+    min-width: 0;
+    padding-left: 6px;
+    color: var(--muted);
+  }
+  #fluxian-command .command-input svg,
+  #fluxian-command button {
+    flex-shrink: 0;
+  }
   #fluxian-command input {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     min-height: 48px;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-size: 1rem;
+    font-size: max(16px, 1rem);
+    outline-offset: 0;
   }
-
-  .command-status,
-  .command-footer {
-    margin: 0 0 8px;
+  #fluxian-command input::placeholder {
     color: var(--muted);
-    font-size: 0.76rem;
+    opacity: 1;
   }
-
-  .command-results {
+  #fluxian-command input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  #fluxian-command button {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    padding: 0 4px;
+    background: transparent;
+    color: var(--secondary);
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+  #fluxian-command [data-command-close] {
     display: grid;
-    max-height: min(420px, 48dvh);
-    overflow-y: auto;
+    place-items: center;
+    color: var(--ink);
   }
-
-  .command-results .command-item {
+  #fluxian-command button:is(:hover, :active) {
+    background: var(--accent-soft);
+  }
+  #fluxian-command .command-notice {
+    justify-content: space-between;
+  }
+  #fluxian-command .command-status,
+  #fluxian-command .command-footer {
+    color: var(--muted);
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+  #fluxian-command .command-status {
+    margin: 8px 6px 0;
+  }
+  #fluxian-command .command-status:empty {
+    display: none;
+  }
+  #fluxian-command .command-results {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  #fluxian-command .command-results .command-item {
     display: flex;
+    width: 100%;
     min-height: 48px;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     border: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 10px 8px;
+    padding: 10px 10px 10px 12px;
     background: transparent;
+    border-inline-start: 2px solid transparent;
     color: inherit;
     font: inherit;
+    line-height: 1.5;
     text-align: left;
+    white-space: normal;
     text-decoration: none;
     cursor: pointer;
   }
-
-  .command-results .command-item[data-selected],
-  .command-results .command-item:hover {
+  #fluxian-command .command-results .command-item[data-selected],
+  #fluxian-command .command-results .command-item:active {
     background: var(--accent-soft);
+    border-inline-start-color: var(--accent);
   }
-
-  .command-results .command-copy {
+  #fluxian-command .command-results .command-item::after {
+    content: '';
+    visibility: hidden;
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--accent);
+    border-top: 1.5px solid var(--accent);
+    transform: rotate(45deg);
+  }
+  #fluxian-command .command-results .command-item[data-selected]::after {
+    visibility: visible;
+  }
+  #fluxian-command .command-results .command-copy {
     display: grid;
-    gap: 4px;
+    gap: 2px;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-
-  .command-results .command-description {
+  #fluxian-command .command-results .command-description {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.45;
+    font-size: 0.82rem;
+    line-height: 1.5;
   }
-
-  .command-results .command-group-title {
-    margin: 12px 8px 4px;
+  #fluxian-command .command-results .command-group-title {
+    margin: 12px 6px 4px;
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.82rem;
     font-weight: 550;
   }
-
-  .command-footer {
-    margin: 12px 0 0;
+  #fluxian-command .command-footer {
+    gap: 20px;
+    margin: 8px 0 0;
+    padding: 10px 6px 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.78rem;
     font-family: var(--font-mono);
   }
-
-  @media (max-width: 480px) {
+  @media (max-width: 620px), (max-height: 540px) {
     #fluxian-command {
-      width: 100%;
-      max-width: 100%;
-      max-height: 82dvh;
-      margin: auto 0 0;
-      border-radius: 6px 6px 0 0;
-      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      --panel-inset: max(8px, env(safe-area-inset-top, 0px));
+      width: min(600px, 100% - 16px);
+      max-height: calc(var(--panel-height) - var(--panel-inset) - 8px - env(safe-area-inset-bottom, 0px));
+      padding: 4px 10px 8px;
+    }
+    #fluxian-command .command-bar {
+      padding-bottom: 0;
+      gap: 4px;
+    }
+    #fluxian-command .command-results .command-item {
+      padding: 9px 8px;
     }
   }
-
-  @media print {
-    #fluxian-command {
+  @media (hover: none) and (pointer: coarse), (max-height: 540px) {
+    #fluxian-command .command-footer {
       display: none;
     }
   }
-
-  @media screen and (max-width: 900px) {
-    #fluxian-command[open] {
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-
-    .command-heading,
-    .command-input,
-    .command-status {
-      flex-shrink: 0;
-    }
-
-    .command-results {
-      min-height: 0;
-      overscroll-behavior: contain;
-    }
-
-    .command-heading button,
-    .command-input svg {
-      flex-shrink: 0;
-    }
-
-    #fluxian-command input {
-      min-width: 0;
-      font-size: max(16px, 1rem);
-    }
-
-    /* Keyboard shortcuts are not useful on a touch-only screen. */
-    @media (hover: none) and (pointer: coarse) {
-      .command-footer {
-        display: none;
-      }
-    }
+  #fluxian-command[data-compact] {
+    --panel-inset: 4px;
+    padding-block: 2px 4px;
   }
-
-  @media screen and (max-height: 500px) and (max-width: 900px) {
+  #fluxian-command[data-compact] .command-footer {
+    display: none;
+  }
+  #fluxian-command[data-compact] .command-results .command-description {
+    -webkit-line-clamp: 1;
+  }
+  @media print {
     #fluxian-command {
-      max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      padding-block: 8px;
-    }
-
-    .command-input {
-      margin-block: 4px 6px;
+      display: none;
     }
   }
 
@@ -1319,12 +1353,6 @@ html[data-offline] .sa-nav .language-link{display:none}
  body #designHub.on{font-family:var(--book)}
  #designHub button:hover{color:var(--brand)}
  #designHub .dh-card{border-radius:5px}
- #fluxian-command{font:16px/1.55 var(--book);margin:auto;box-shadow:0 18px 65px var(--scrim)}
- #fluxian-command input{background:transparent}
- #fluxian-command h2,#fluxian-command p{margin:0}
- #fluxian-command .command-item{text-decoration:none;white-space:normal}
- #fluxian-command .command-item:hover{color:var(--text)}
- #fluxian-command .command-input{margin-top:10px}
 }
 @media screen and (min-width:861px){
  body>header{height:var(--toolbar)}
@@ -1430,7 +1458,7 @@ html[data-offline] .sa-nav .language-link{display:none}
 #siteMenu,#layerMenu,#toModel,#toParams{display:none}
 .labSections{display:contents}
 @media screen{
- html:has(#bench[open],#stage.expanded){overflow:hidden}
+ html:has(#bench[open],#stage.expanded,#fluxian-command[open]){overflow:hidden}
  #stage.expanded{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh}
  #stage:fullscreen{height:100dvh;width:100%}
  #stage:is(:fullscreen,.expanded) .tools{top:max(7px,env(safe-area-inset-top));padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
@@ -1456,7 +1484,7 @@ html[data-offline] .sa-nav .language-link{display:none}
  input[type=range]::-moz-range-thumb{width:16px;height:16px}
  #panel .slider output{padding-block:8px}
  #panel .slider{margin-top:6px}
- #entry #num,#readChart input,#bench .field :is(input,select),#designHub :is(input,select),#fluxian-command input{font-size:16px;min-height:40px}
+ #entry #num,#readChart input,#bench .field :is(input,select),#designHub :is(input,select){font-size:16px;min-height:40px}
  #entry,#ref,#readChart{max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
  body main .summary{padding-block:11px}
  #metrics{gap:9px}
@@ -1607,7 +1635,7 @@ html[data-offline] .sa-nav .language-link{display:none}
 </style>
 </head>
 <body>
-<div role="banner" class="sa-nav fx-masthead" data-home="false" aria-label="FLUXIAN-LAB 主站"> <a class="sa-brand" href="/" aria-label="FLUXIAN-LAB"> <span class="brand-mark"> <svg viewBox="0 0 120 120" width="30" height="30" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"> <path d="M12 54V24A12 12 0 0 1 24 12H54M54 22H24A2 2 0 0 0 22 24V30Q22 34 26 34H48M22 54V48Q22 44 26 44H48M66 12V36A18 18 0 0 0 84 54H108M76 12V36A8 8 0 0 0 84 44H108M12 66V87A21 21 0 0 0 54 87V66M22 66V87A11 11 0 0 0 44 87V66M66 66L80 80M76 66L85 75M108 66L94 80M98 66L89 75M66 108L80 94M76 108L85 99M108 108L94 94M98 108L89 99" stroke-width="4.6"></path> <path d="M87 80.5L93.5 87L87 93.5L80.5 87Z" stroke-width="3.1"></path> </svg> </span> <span class="brand-name">FLUXIAN-LAB</span> </a> <nav id="siteLinks" class="primary-nav" aria-label="主站导航"> <a class="primary-link" href="/"> 主站 </a><a class="primary-link" href="/resources/"> 资源 </a><a class="primary-link" href="/projects"> 作品 </a><a class="primary-link" href="/labs/distillation/" aria-current="page"> 实验室 </a> </nav> <div class="fx-header-tools">  <a class="language-link" href="/labs/distillation/index.html" download="浮阀精馏塔_初始算例.html" title="下载单文件离线版">离线版</a>  <button class="fx-theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="切换明暗模式"> <svg class="theme-glyph snow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M8 4l4 4 4-4M8 20l4-4 4 4M3.1 11.5l5.5-1.5-1.5-5.5M20.9 12.5 15.4 14l1.5 5.5M3.1 12.5 8.6 14l-1.5 5.5M20.9 11.5 15.4 10l1.5-5.5"></path> </svg> <svg class="theme-glyph flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 2c1 5-5 7-3 11 1-2 3-3 4-5 4 3 6 6 5 10a7 7 0 0 1-13-3c0-5 5-8 7-13Z"></path> <path d="M12 15c-2 2-3 4-1 6 3 1 5-3 1-6Z"></path> </svg> </button> <button class="search-trigger" type="button" data-command-open aria-label="全站搜索与快捷操作" aria-haspopup="dialog" hidden> <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"> <circle cx="10.5" cy="10.5" r="5.5"></circle> <path d="m15 15 5 5"></path> </svg> </button>  <button id="siteMenu" aria-label="主站导航" aria-controls="siteLinks" aria-expanded="false"><svg class="symbol" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h16"/></svg></button></div> </div>
+<div role="banner" class="sa-nav fx-masthead" data-home="false" aria-label="FLUXIAN-LAB 主站"> <a class="sa-brand" href="/" aria-label="FLUXIAN-LAB"> <span class="brand-mark"> <svg viewBox="0 0 120 120" width="30" height="30" fill="none" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"> <path d="M12 54V24A12 12 0 0 1 24 12H54M54 22H24A2 2 0 0 0 22 24V30Q22 34 26 34H48M22 54V48Q22 44 26 44H48M66 12V36A18 18 0 0 0 84 54H108M76 12V36A8 8 0 0 0 84 44H108M12 66V87A21 21 0 0 0 54 87V66M22 66V87A11 11 0 0 0 44 87V66M66 66L80 80M76 66L85 75M108 66L94 80M98 66L89 75M66 108L80 94M76 108L85 99M108 108L94 94M98 108L89 99" stroke-width="4.6"></path> <path d="M87 80.5L93.5 87L87 93.5L80.5 87Z" stroke-width="3.1"></path> </svg> </span> <span class="brand-name">FLUXIAN-LAB</span> </a> <nav id="siteLinks" class="primary-nav" aria-label="主站导航"> <a class="primary-link" href="/"> 主站 </a><a class="primary-link" href="/resources/"> 资源 </a><a class="primary-link" href="/projects"> 作品 </a><a class="primary-link" href="/labs/distillation/" aria-current="page"> 实验室 </a> </nav> <div class="fx-header-tools">  <a class="language-link" href="/labs/distillation/index.html" download="浮阀精馏塔_初始算例.html" title="下载单文件离线版">离线版</a>  <button class="fx-theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="切换明暗模式"> <svg class="theme-glyph snow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M8 4l4 4 4-4M8 20l4-4 4 4M3.1 11.5l5.5-1.5-1.5-5.5M20.9 12.5 15.4 14l1.5 5.5M3.1 12.5 8.6 14l-1.5 5.5M20.9 11.5 15.4 10l1.5-5.5"></path> </svg> <svg class="theme-glyph flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M12 2c1 5-5 7-3 11 1-2 3-3 4-5 4 3 6 6 5 10a7 7 0 0 1-13-3c0-5 5-8 7-13Z"></path> <path d="M12 15c-2 2-3 4-1 6 3 1 5-3 1-6Z"></path> </svg> </button> <button class="search-trigger" type="button" data-command-open aria-label="全站搜索与快捷操作" title="全站搜索 · Ctrl / ⌘ K" aria-haspopup="dialog" hidden> <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"> <circle cx="10.5" cy="10.5" r="5.5"></circle> <path d="m15 15 5 5"></path> </svg> </button>  <button id="siteMenu" aria-label="主站导航" aria-controls="siteLinks" aria-expanded="false"><svg class="symbol" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h16"/></svg></button></div> </div>
 <script data-theme-runtime>
   (function () {
     if (window.__fluxianThemeRuntime) return;
@@ -7167,7 +7195,64 @@ const designTools=(()=>{
 })();
 
 setGroup(5);
-})();</script><dialog id="fluxian-command" aria-labelledby="command-title" data-lang="zh"> <div class="command-heading"> <h2 id="command-title">搜索与快捷操作</h2> <button type="button" data-command-close aria-label="关闭">×</button> </div> <label class="command-input"> <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"> <circle cx="10.5" cy="10.5" r="5.5"></circle> <path d="m15 15 5 5"></path> </svg> <input type="search" aria-label="输入搜索词" placeholder="项目、文章、资源或指令…" autocomplete="off"> </label> <p class="command-status" aria-live="polite"></p> <div class="command-results" aria-label="搜索结果"></div> <div class="command-footer"> <span>↑ ↓ · Enter · Esc</span> <span>FLUXIAN-LAB</span> </div> </dialog>
+})();</script>
+<dialog id="fluxian-command" aria-labelledby="command-title" data-lang="zh">
+  <h2 id="command-title">搜索与快捷操作</h2>
+  <div class="command-bar">
+    <div class="command-input">
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <circle cx="10.5" cy="10.5" r="5.5"></circle>
+        <path d="m15 15 5 5"></path>
+      </svg>
+      <input
+        type="search"
+        role="combobox"
+        aria-controls="command-matches"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-label="输入搜索词"
+        placeholder="项目、文章、资料或指令…"
+        enterkeyhint="go"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        maxlength="160"
+      />
+      <button type="button" data-command-clear hidden>清空</button>
+    </div>
+    <button type="button" data-command-close aria-label="关闭搜索">
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        aria-hidden="true"
+      >
+        <path d="M6 6l12 12M18 6 6 18"></path>
+      </svg>
+    </button>
+  </div>
+  <div class="command-notice">
+    <p class="command-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <button type="button" data-command-retry hidden>重试</button>
+  </div>
+  <div id="command-matches" role="listbox" class="command-results" aria-label="搜索结果"></div>
+  <div class="command-footer" aria-hidden="true">
+    <span>↑ ↓ 选择</span>
+    <span>Enter 打开</span>
+    <span>Esc 关闭</span>
+  </div>
+</dialog>
 <script>
 (function () {
   if (document.documentElement.dataset.offline) {
@@ -7177,233 +7262,329 @@ setGroup(5);
     });
     return;
   }
-/** Mount page-local behavior once per body; dispose global listeners before a client swap. */
-function mountOnPage(setup                                ) {
-  let body                         ;
-  let controller                             ;
-  const mount = () => {
-    if (body === document.body && controller && !controller.signal.aborted) return;
-    controller?.abort();
-    body = document.body;
-    controller = new AbortController();
-    setup(controller.signal);
-  };
-  document.addEventListener('astro:before-swap', () => controller?.abort());
-  document.addEventListener('astro:page-load', mount);
-  mount();
-}
+"use strict";
+(() => {
+  // src/lib/pageLifecycle.ts
+  function mountOnPage(setup) {
+    let body;
+    let controller;
+    const mount = () => {
+      if (body === document.body && controller && !controller.signal.aborted) return;
+      controller?.abort();
+      body = document.body;
+      controller = new AbortController();
+      setup(controller.signal);
+    };
+    document.addEventListener("astro:before-swap", () => controller?.abort());
+    document.addEventListener("astro:page-load", mount);
+    mount();
+  }
 
-
-
-                   
-               
-                
-               
-               
-                      
-                      
-  
-
-const normalize = (value        ) => value.normalize('NFKC').toLowerCase().trim();
-
-mountOnPage((signal) => {
-  const dialog = document.querySelector                   ('#fluxian-command');
-  if (dialog) initializePalette(dialog, signal);
-});
-
-function initializePalette(panel                   , signal             ) {
-  const input = panel.querySelector                  ('input');
-  const results = panel.querySelector             ('.command-results');
-  const status = panel.querySelector             ('.command-status');
-  if (!input || !results || !status) return;
-  const lang = panel.dataset.lang ?? 'zh';
-  const zh = lang === 'zh';
-  const prefix = zh ? '' : '/en';
-  const quick               = [
-    { lang, title: 'FLUXIAN-LAB', href: prefix + '/', kind: zh ? '首页' : 'Home', description: '浔川' },
-    {
-      lang,
-      title: zh ? '复习资料库' : 'Study archive',
-      href: prefix + '/resources/',
-      kind: zh ? '资源' : 'Resource',
-      description: zh ? '课程复习、PDF 预览与下载' : 'Course revision, PDF preview and download',
-    },
-    {
-      lang,
-      title: zh ? '科研与工程作品集' : 'Research & Engineering Portfolio',
-      href: prefix + '/projects',
-      kind: zh ? '作品' : 'Project',
-      description: 'Chemistry · Engineering · Software',
-    },
-    {
-      lang,
-      title: zh ? '切换明暗主题' : 'Toggle color theme',
-      href: '',
-      kind: zh ? '操作' : 'Command',
-      description: 'theme dark light',
-      action: () => document.querySelector                   ('[data-theme-toggle], #themeToggle')?.click(),
-    },
-  ];
-  let entries               = [];
-  let loading                           ;
-  let failed = false;
-  let loaded = false;
-  let selected = 0;
-  let trigger                     = null;
-
-  const render = () => {
-    const tokens = normalize(input.value).split(/\s+/).filter(Boolean);
-    const candidates = [...quick, ...entries.filter((item) => item.lang === lang)];
-    const seen = new Set        ();
-    const pool = candidates.filter((item) => {
-      const key = item.href || item.title;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    const items = pool
-      .filter((item) =>
-        tokens.every((token) =>
-          normalize([item.title, item.description, item.kind, item.href].join(' ')).includes(token),
-        ),
-      )
-      .sort((a, b) => {
-        if (!tokens.length) return 0;
-        const score = (item            ) =>
-          tokens.reduce((sum, token) => sum + (normalize(item.title).includes(token) ? 2 : 0), 0);
-        return score(b) - score(a);
-      })
-      .slice(0, 12);
-    results.replaceChildren();
-    selected = 0;
-    const grouped = new Map                      ();
-    for (const item of items) {
-      const group = grouped.get(item.kind) ?? [];
-      group.push(item);
-      grouped.set(item.kind, group);
+  // src/lib/commandPalette.ts
+  var normalize = (value) => value.normalize("NFKC").toLowerCase().trim();
+  var key = (item) => item.href.replace(/\/$/, "") || item.title;
+  function rank(item, tokens, query) {
+    const title = normalize(item.title);
+    const meta = normalize([item.kind, item.href, item.description, item.keywords].join(" "));
+    let score = title === query ? 1e3 : 0;
+    for (const token of tokens) {
+      if (title.startsWith(token)) score += 12;
+      else if (title.includes(token)) score += 8;
+      else if (meta.includes(token)) score += 1;
+      else return 0;
     }
-    let index = 0;
-    for (const [label, group] of grouped) {
-      const section = document.createElement('section');
-      const heading = document.createElement('h3');
-      heading.className = 'command-group-title';
-      heading.textContent = label;
-      section.append(heading);
-      for (const item of group) {
-        const node = item.action ? document.createElement('button') : document.createElement('a');
-        node.className = 'command-item';
-        if (node instanceof HTMLAnchorElement) node.href = item.href;
-        if (node instanceof HTMLButtonElement) node.type = 'button';
-        const title = document.createElement('span');
-        title.textContent = item.title;
-        const copy = document.createElement('span');
-        copy.className = 'command-copy';
-        copy.append(title);
-        if (item.description) {
-          const description = document.createElement('small');
-          description.className = 'command-description';
-          description.textContent = item.description;
-          copy.append(description);
-        }
-        node.append(copy);
-        node.toggleAttribute('data-selected', index === 0);
-        if (item.action) {
-          node.addEventListener('click', () => {
-            item.action?.();
-            panel.close();
+    return score;
+  }
+  mountOnPage((signal) => {
+    const dialog = document.querySelector("#fluxian-command");
+    if (dialog) initializePalette(dialog, signal);
+  });
+  function initializePalette(panel, signal) {
+    const input = panel.querySelector("input");
+    const results = panel.querySelector(".command-results");
+    const status = panel.querySelector(".command-status");
+    const clear = panel.querySelector("[data-command-clear]");
+    const retry = panel.querySelector("[data-command-retry]");
+    if (!input || !results || !status || !clear || !retry) return;
+    const lang = panel.dataset.lang ?? "zh";
+    const zh = lang === "zh";
+    const prefix = zh ? "" : "/en";
+    const quick = [
+      {
+        lang,
+        title: zh ? "复习资料库" : "Study archive",
+        href: prefix + "/resources/",
+        kind: zh ? "资源" : "Resource",
+        description: zh ? "随讲随练、PDF 预览与下载" : "Guided practice, PDF preview and download"
+      },
+      {
+        lang,
+        title: zh ? "科研与工程作品集" : "Research & Engineering Portfolio",
+        href: prefix + "/projects",
+        kind: zh ? "作品" : "Project",
+        description: zh ? "化学、工程与软件" : "Chemistry, engineering and software"
+      },
+      {
+        lang,
+        title: zh ? "实验室 · 浮阀精馏塔" : "Labs · Valve tray distillation",
+        href: "/labs/distillation/",
+        kind: zh ? "资源" : "Resource",
+        description: zh ? "三维交互与精馏计算" : "3D model and calculations in Chinese"
+      },
+      {
+        lang,
+        title: "FLUXIAN-LAB",
+        href: prefix + "/",
+        kind: zh ? "首页" : "Home",
+        description: zh ? "浔川 · 主站" : "Home"
+      },
+      {
+        lang,
+        title: zh ? "切换明暗主题" : "Toggle color theme",
+        href: "",
+        kind: zh ? "操作" : "Command",
+        description: zh ? "黑金与冰蓝" : "Dark and light",
+        keywords: "theme dark light 深色 浅色",
+        action: () => document.querySelector("[data-theme-toggle], #themeToggle")?.click()
+      }
+    ];
+    const pageNames = {
+      "/profile": zh ? "个人信息" : "Profile",
+      "/resume-onepage": zh ? "单页简历" : "One-page résumé",
+      "/resume-academic": zh ? "学术简历" : "Academic CV",
+      "/resume-career": zh ? "求职简历" : "Career résumé",
+      "/materials": zh ? "证书与项目材料" : "Certificates and project materials",
+      "/topics": zh ? "按学科浏览" : "Browse by subject"
+    };
+    const catalog = new Map(quick.map((item) => [key(item), item]));
+    let loading;
+    let failed = false;
+    let loaded = false;
+    let composing = false;
+    let selected = 0;
+    let navigated = false;
+    let nodes = [];
+    let trigger = null;
+    const select = (index, scroll = false) => {
+      const previous = nodes[selected];
+      previous?.removeAttribute("data-selected");
+      previous?.setAttribute("aria-selected", "false");
+      selected = index;
+      const node = nodes[index];
+      if (node) {
+        node.setAttribute("data-selected", "");
+        node.setAttribute("aria-selected", "true");
+        input.setAttribute("aria-activedescendant", node.id);
+        if (scroll) node.scrollIntoView({ block: "nearest", behavior: "instant" });
+      } else input.removeAttribute("aria-activedescendant");
+    };
+    const render = (preserve = false) => {
+      if (signal.aborted || composing || !panel.open) return;
+      const query = normalize(input.value);
+      const tokens = query.split(/\s+/).filter(Boolean);
+      const items = query ? [...catalog.values()].map((item) => ({ item, score: rank(item, tokens, query) })).filter((match) => match.score > 0).sort((a, b) => b.score - a.score).map((match) => match.item) : quick;
+      if (!preserve) navigated = false;
+      const previous = navigated ? nodes[selected]?.dataset.key : void 0;
+      clear.hidden = input.value.length === 0;
+      retry.hidden = !failed;
+      results.replaceChildren();
+      nodes = [];
+      const grouped = /* @__PURE__ */ new Map();
+      for (const item of items) {
+        const label = query || item.action ? item.kind : zh ? "快捷入口" : "Quick links";
+        const group = grouped.get(label) ?? [];
+        group.push(item);
+        grouped.set(label, group);
+      }
+      for (const [label, group] of grouped) {
+        const section = document.createElement("section");
+        const heading = document.createElement("h3");
+        heading.className = "command-group-title";
+        heading.textContent = label;
+        heading.id = "command-heading-" + nodes.length;
+        section.setAttribute("role", "group");
+        section.setAttribute("aria-labelledby", heading.id);
+        section.append(heading);
+        for (const item of group) {
+          const node = item.action ? document.createElement("button") : document.createElement("a");
+          node.className = "command-item";
+          node.id = "command-option-" + nodes.length;
+          node.dataset.key = key(item);
+          node.tabIndex = -1;
+          node.setAttribute("role", "option");
+          node.setAttribute("aria-selected", "false");
+          if (node instanceof HTMLAnchorElement) node.href = item.href;
+          if (node instanceof HTMLButtonElement) node.type = "button";
+          const title = document.createElement("span");
+          title.textContent = item.title;
+          const copy = document.createElement("span");
+          copy.className = "command-copy";
+          copy.append(title);
+          const detail = item.description;
+          if (detail) {
+            const description = document.createElement("small");
+            description.className = "command-description";
+            const match = tokens.find(
+              (token) => !normalize(item.title).includes(token) && normalize(detail).includes(token)
+            );
+            const start = match ? Math.max(0, normalize(detail).indexOf(match) - 12) : 0;
+            description.textContent = start ? "…" + detail.slice(start) : detail;
+            copy.append(description);
+          }
+          node.append(copy);
+          const index = nodes.length;
+          node.addEventListener("pointermove", (event) => {
+            if (event.pointerType === "mouse" && (event.movementX || event.movementY) && index !== selected) {
+              navigated = true;
+              select(index);
+            }
           });
+          node.addEventListener("click", (event) => {
+            if (!item.action && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+            panel.close();
+            item.action?.();
+          });
+          section.append(node);
+          nodes.push(node);
         }
-        section.append(node);
-        index += 1;
+        results.append(section);
       }
-      results.append(section);
-    }
-    if (failed)
-      status.textContent = zh ? '索引暂不可用，可使用快捷入口。' : 'Index unavailable. Quick links remain available.';
-    else if (!loaded) status.textContent = zh ? '正在加载索引…' : 'Loading index…';
-    else if (items.length) status.textContent = zh ? `显示 ${items.length} 项结果` : `${items.length} results`;
-    else status.textContent = zh ? '未找到相关内容' : 'No matching results';
-  };
-
-  const load = () => {
-    if (!loading) {
-      failed = false;
-      loading = fetch('/search-index.json', { credentials: 'same-origin', cache: 'no-cache' })
-        .then((response) => {
-          if (!response.ok) throw new Error('Index unavailable');
-          return response.json()                         ;
-        })
-        .then((items) => {
-          entries = items.filter((item) => item.href.startsWith('/') && !item.href.startsWith('//'));
+      const retained = previous ? nodes.findIndex((node) => node.dataset.key === previous) : -1;
+      select(Math.max(0, retained), retained > 0);
+      if (retained <= 0) results.scrollTop = 0;
+      input.setAttribute("aria-expanded", String(nodes.length > 0));
+      if (failed) status.textContent = zh ? "暂时只能搜索快捷入口" : "Only quick links are available";
+      else if (!query) status.textContent = "";
+      else if (!loaded) status.textContent = zh ? "正在搜索…" : "Searching…";
+      else if (items.length)
+        status.textContent = zh ? `${items.length} 项结果` : `${items.length} ${items.length === 1 ? "result" : "results"}`;
+      else status.textContent = zh ? "没有匹配项，试试更短的关键词。" : "No matches. Try a shorter search.";
+    };
+    const load = () => {
+      if (!loading) {
+        failed = false;
+        loading = fetch("/search-index.json", { credentials: "same-origin", cache: "no-cache", signal }).then((response) => {
+          if (!response.ok) throw new Error("Index unavailable");
+          return response.json();
+        }).then((items) => {
+          for (const entry of items) {
+            if (entry.lang !== lang || !entry.href.startsWith("/") || new URL(entry.href, location.href).origin !== location.origin)
+              continue;
+            const id = key(entry);
+            const name = pageNames[entry.href.slice(prefix.length)];
+            const shortcut = catalog.get(id);
+            const { title, href, kind, description } = entry;
+            catalog.set(id, {
+              lang,
+              title,
+              href,
+              kind: shortcut?.kind ?? kind,
+              description: name ?? shortcut?.description ?? description,
+              keywords: [description, shortcut?.title].join(" ")
+            });
+          }
           loaded = true;
-        })
-        .catch(() => {
+        }).catch(() => {
           failed = true;
-          loading = undefined;
-        })
-        .finally(render);
-    }
-    return loading;
-  };
-
-  const open = () => {
-    if (panel.open || document.querySelector('dialog[open]')) return;
-    trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    input.value = '';
-    render();
-    panel.showModal();
-    input.focus();
-    void load();
-  };
-
-  document.querySelectorAll                   ('[data-command-open]').forEach((button) => {
-    button.hidden = false;
-    button.addEventListener('click', open);
-  });
-  panel.querySelector('[data-command-close]')?.addEventListener('click', () => panel.close());
-  panel.addEventListener('close', () => trigger?.focus());
-  input.addEventListener('input', render);
-  panel.addEventListener('click', (event) => {
-    if (event.target !== panel) return;
-    const bounds = panel.getBoundingClientRect();
-    if (
-      event.clientX < bounds.left ||
-      event.clientX > bounds.right ||
-      event.clientY < bounds.top ||
-      event.clientY > bounds.bottom
-    ) {
-      panel.close();
-    }
-  });
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        open();
+          loading = void 0;
+        }).finally(() => render(true));
       }
-    },
-    { signal },
-  );
-  panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && panel.open) {
-      event.preventDefault();
-      panel.close();
-      return;
-    }
-    const nodes = Array.from(results.querySelectorAll             ('.command-item'));
-    if (!nodes.length) return;
-    if (!event.isComposing && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-      event.preventDefault();
-      selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + nodes.length) % nodes.length;
-      nodes.forEach((node, index) => node.toggleAttribute('data-selected', index === selected));
-      nodes[selected]?.scrollIntoView({ block: 'nearest' });
-    } else if (!event.isComposing && event.key === 'Enter' && document.activeElement === input) {
-      event.preventDefault();
-      nodes[selected]?.click();
-    }
-  });
-}
+      return loading;
+    };
+    const viewport = window.visualViewport;
+    const fit = () => {
+      if (!panel.open || !viewport || viewport.scale !== 1) return;
+      panel.style.setProperty("--command-height", Math.floor(viewport.height) + "px");
+      panel.style.setProperty("--command-top", Math.max(0, viewport.offsetTop) + "px");
+      panel.toggleAttribute("data-compact", viewport.height < 430);
+    };
+    viewport?.addEventListener("resize", fit, { signal });
+    viewport?.addEventListener("scroll", fit, { signal });
+    const open = (opener) => {
+      if (panel.open) {
+        input.focus({ preventScroll: true });
+        input.select();
+        return;
+      }
+      if (document.querySelector("dialog[open]")) return;
+      trigger = opener;
+      composing = false;
+      input.value = "";
+      panel.showModal();
+      fit();
+      void load();
+      render();
+      input.focus({ preventScroll: true });
+    };
+    document.querySelectorAll("[data-command-open]").forEach((button) => {
+      button.hidden = false;
+      button.setAttribute("aria-keyshortcuts", "Control+k Meta+k");
+      button.setAttribute("aria-controls", panel.id);
+      button.addEventListener("click", () => open(button), { signal });
+    });
+    panel.querySelector("[data-command-close]")?.addEventListener("click", () => panel.close());
+    panel.addEventListener("close", () => {
+      if (panel.open) return;
+      input.setAttribute("aria-expanded", "false");
+      trigger?.focus({ preventScroll: true });
+    });
+    panel.addEventListener("cancel", (event) => {
+      if (composing) event.preventDefault();
+    });
+    clear.addEventListener("click", () => {
+      composing = false;
+      input.value = "";
+      input.focus({ preventScroll: true });
+      render();
+    });
+    retry.addEventListener("click", () => {
+      input.focus({ preventScroll: true });
+      void load();
+      render();
+    });
+    input.addEventListener("compositionstart", () => {
+      composing = true;
+    });
+    input.addEventListener("compositionend", () => {
+      composing = false;
+      render();
+    });
+    input.addEventListener("input", () => render());
+    panel.addEventListener("click", (event) => {
+      if (event.target !== panel) return;
+      const bounds = panel.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)
+        panel.close();
+    });
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (!event.isComposing && !composing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          open(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+        }
+      },
+      { signal }
+    );
+    panel.addEventListener("keydown", (event) => {
+      if (event.isComposing || composing || event.keyCode === 229) return;
+      if (event.key === "Escape" && panel.open) {
+        event.preventDefault();
+        panel.close();
+        return;
+      }
+      if (document.activeElement !== input || !nodes.length) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        navigated = true;
+        select((selected + (event.key === "ArrowDown" ? 1 : -1) + nodes.length) % nodes.length, true);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        nodes[selected]?.click();
+      }
+    });
+  }
+})();
 
 })();
 </script>
@@ -7417,28 +7598,54 @@ function initializePalette(panel                   , signal             ) {
    trigger.setAttribute('aria-expanded', String(value))
    onChange?.(value)
   }
-  trigger.addEventListener('click', () => set(!open()))
-  document.addEventListener('pointerdown', event => {
+  trigger.addEventListener('click', event => {
+   set(!open())
+   // The navigation precedes its trigger in document order.
+   if (open() && id === 'siteMenu' && !event.detail) region.querySelector('a')?.focus()
+  })
+  const dismissOutside = event => {
    if (open() && !trigger.contains(event.target) && !region.contains(event.target)) set(false)
+  }
+  document.addEventListener('pointerdown', dismissOutside)
+  document.addEventListener('focusin', dismissOutside)
+  window.addEventListener('resize', () => {
+   if (open() && !trigger.getClientRects().length) set(false)
   })
   document.addEventListener('keydown', event => {
-   if (event.key === 'Escape' && open()) {
+   if (event.key === 'Escape' && open() && !event.defaultPrevented && !event.isComposing) {
+    event.preventDefault()
     set(false)
     trigger.focus({preventScroll:true})
    }
   })
+  return () => set(false)
  }
  toggle('layerMenu')
- toggle('siteMenu', expanded => document.querySelector('.sa-nav').classList.toggle('navOpen', expanded))
+ const closeSiteMenu = toggle('siteMenu', expanded => document.querySelector('.sa-nav').classList.toggle('navOpen', expanded))
  const stage = document.getElementById('stage')
  const jump = target => {
   target.focus({preventScroll:true})
   target.scrollIntoView({block:'start'})
  }
  document.getElementById('toParams').onclick = () => jump(document.getElementById('modelPanel'))
- document.getElementById('toModel').onclick = () => jump(document.querySelector('body > header'))
+ const toModel = () => jump(document.querySelector('body > header'))
+ document.getElementById('toModel').onclick = toModel
+ // Activating this lab again should not reload the model or discard edited values.
+ document.addEventListener('click', event => {
+  const link = event.target.closest('a[href]')
+  if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  if (link.closest('#siteLinks')) closeSiteMenu()
+  if (link.matches('#siteLinks [aria-current=page]')) {
+   event.preventDefault()
+   toModel()
+  } else if (link.matches('#fluxian-command a[href="/labs/distillation/"]')) {
+   event.preventDefault()
+   link.closest('dialog').addEventListener('close', toModel, {once:true})
+  }
+ })
  document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && stage.classList.contains('expanded')) document.getElementById('full').click()
+  if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || document.querySelector('dialog[open]')) return
+  if (stage.classList.contains('expanded')) document.getElementById('full').click()
  })
 })()
 </script>

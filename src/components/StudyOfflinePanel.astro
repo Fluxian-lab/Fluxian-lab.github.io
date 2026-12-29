@@ -20,7 +20,7 @@ const zh = lang === 'zh';
   <p data-offline-usage></p>
   <label class="offline-search">
     {zh ? '搜索已保存资料' : 'Search saved files'}
-    <input type="search" data-offline-query autocomplete="off" />
+    <input type="search" enterkeyhint="search" data-offline-query autocomplete="off" />
   </label>
   <p data-offline-empty hidden>{zh ? '没有匹配的离线资料。' : 'No matching offline files.'}</p>
   <ul data-offline-list></ul>
@@ -33,10 +33,12 @@ const zh = lang === 'zh';
 
 <style>
   .offline-study {
-    margin: 0 0 20px;
-    padding: 12px 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    grid-column: 1 / -1;
+    min-width: 0;
+    order: 2;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 16px;
+    font-size: var(--text-small);
     color: var(--ink);
   }
 
@@ -45,6 +47,7 @@ const zh = lang === 'zh';
     display: list-item;
     align-content: center;
     cursor: pointer;
+    color: var(--accent);
   }
 
   p {
@@ -71,7 +74,7 @@ const zh = lang === 'zh';
 
   .offline-study :global(li a) {
     min-width: 0;
-    flex: 1;
+    flex: 1 1 150px;
     overflow-wrap: anywhere;
     padding-block: 12px;
     color: var(--ink);
@@ -99,6 +102,13 @@ const zh = lang === 'zh';
   input {
     min-width: 0;
     width: 100%;
+    font-size: max(16px, 1rem);
+  }
+
+  .offline-study :global(li button) {
+    cursor: pointer;
+    max-width: 100%;
+    font-size: var(--text-small);
   }
 
   [hidden],

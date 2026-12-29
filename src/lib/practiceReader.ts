@@ -81,9 +81,11 @@ mountOnPage((signal) => {
     const last = bank.get(data.last);
     resume.hidden = !last && !s;
     resume.textContent = s
-      ? '继续' + (s.mode === 'due' ? '复测' : '考前练习') + ' →'
+      ? s.index === s.ids.length
+        ? '查看本轮结果 →'
+        : '继续' + (s.mode === 'due' ? '复测' : '考前练习') + ' · 第 ' + (s.index + 1) + ' / ' + s.ids.length + ' 题 →'
       : last
-        ? '回到上次的「' + last.skill + '」'
+        ? (data.attempts[last.id]?.outcome ? '回看作答' : '继续作答') + ' · ' + last.skill + ' →'
         : '';
     for (const mark of root!.querySelectorAll<HTMLElement>('[data-mark]')) {
       const a = data.attempts[mark.dataset.mark!];
@@ -165,6 +167,7 @@ mountOnPage((signal) => {
     const time = el('div', '', 'fx-row fx-time');
     time.append(el('span', '可用时间'));
     const summary = el('p', '', 'fx-summary');
+    summary.setAttribute('role', 'status');
     const list = el('div', '', 'fx-list');
     const controls = el('div', '', 'fx-row');
     const date = el('input');
@@ -344,7 +347,10 @@ mountOnPage((signal) => {
       }
       showPlan(next);
     } else session.replaceChildren();
-    if (scroll) modes.scrollIntoView({ block: 'start' });
+    if (scroll) {
+      modes.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      modes.scrollIntoView({ block: 'start' });
+    }
   }
 
   const message = get('[data-message]');
@@ -387,7 +393,87 @@ mountOnPage((signal) => {
     message.textContent = '本讲进度已清空。';
   };
   loadState(data);
-  index.open = !matchMedia('(max-width: 800px)').matches;
+  const narrow = matchMedia('(max-width: 800px)');
+  index.open = !narrow.matches;
+  narrow.addEventListener(
+    'change',
+    () => {
+      if (!index.contains(document.activeElement)) index.open = !narrow.matches;
+    },
+    { signal },
+  );
+  const parts = [...reading.querySelectorAll<HTMLElement>('.fx-part')];
+  const links = [...index.querySelectorAll<HTMLAnchorElement>('nav a')];
+  let active = -1;
+  const highlight = (i: number) => {
+    if (active === i) return;
+    links[active]?.removeAttribute('aria-current');
+    links[i]?.setAttribute('aria-current', 'location');
+    active = i;
+  };
+  const openIndex = (i: number) => {
+    index.open = true;
+    highlight(i);
+    const current = links[i] ?? index.querySelector('summary')!;
+    current.focus({ preventScroll: true });
+    current.scrollIntoView({ block: narrow.matches ? 'center' : 'nearest' });
+  };
+  let frame = 0;
+  const markChapter = () => {
+    frame = 0;
+    if (reading.hidden || (narrow.matches && index.open && index.contains(document.activeElement))) return;
+    const line = Math.max(114, innerHeight * 0.28);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (parts[i]!.getBoundingClientRect().top <= line) {
+        highlight(i);
+        return;
+      }
+    }
+    highlight(0);
+  };
+  const onScroll = () => {
+    if (!frame && !reading.hidden) frame = requestAnimationFrame(markChapter);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true, signal });
+  window.addEventListener('resize', onScroll, { signal });
+  signal.addEventListener('abort', () => cancelAnimationFrame(frame), { once: true });
+  parts.forEach((part, i) => {
+    part.tabIndex = -1;
+    links[i]?.addEventListener(
+      'click',
+      (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return;
+        if (narrow.matches) index.open = false;
+        highlight(i);
+        part.focus({ preventScroll: true });
+      },
+      { signal },
+    );
+    if (parts.length < 2) return;
+    const nav = el('nav', '', 'fx-chapters');
+    nav.setAttribute('aria-label', '第 ' + (i + 1) + ' 节导航');
+    const neighbour = (target: number, label: string, cls: string) => {
+      const chapter = parts[target];
+      if (!chapter) return;
+      const a = el('a', label, cls);
+      a.href = '#' + chapter.id;
+      a.setAttribute('aria-label', label + ' · ' + course.chapters[target]!.title);
+      nav.append(a);
+    };
+    neighbour(i - 1, '← 上一节', 'fx-prev');
+    if (i < parts.length - 1) nav.append(button('目录', () => openIndex(i)));
+    neighbour(i + 1, '下一节 →', 'fx-next');
+    part.append(nav);
+  });
+  get('.fx-end a').addEventListener(
+    'click',
+    (e) => {
+      e.preventDefault();
+      openIndex(parts.length - 1);
+    },
+    { signal },
+  );
+  markChapter();
   root.querySelectorAll<HTMLElement>('.fx-extra,.fx-modes,.fx-data,.fx-end').forEach((n) => (n.hidden = false));
   resume.onclick = () => {
     if (data.session) switchMode(data.session.mode);

@@ -22,6 +22,8 @@ const variantClass = variant === 'default' ? undefined : variant;
   data-copy-label={label}
   data-copied-label={copiedLabel}
   aria-label={ariaLabel}
+  aria-live="polite"
+  aria-atomic="true"
 >
   {label}
 </button>
@@ -29,32 +31,54 @@ const variantClass = variant === 'default' ? undefined : variant;
 <script>
   import { mountOnPage } from '../../lib/pageLifecycle';
 
-  mountOnPage(() => {
-    const copyText = async (value: string) => {
-      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-      await navigator.clipboard.writeText(value);
-    };
-
-    document.querySelectorAll('[data-copy-control]').forEach((control) => {
-      if (!(control instanceof HTMLButtonElement) || control.dataset.copyReady === 'true') return;
-      control.dataset.copyReady = 'true';
-
-      control.addEventListener('click', async () => {
-        const value = control.dataset.copyValue ?? '';
-        const label = control.dataset.copyLabel ?? control.textContent ?? '';
-        const copiedLabel = control.dataset.copiedLabel ?? label;
-
-        try {
-          await copyText(value);
-          control.textContent = copiedLabel;
-        } catch {
-          control.textContent = value;
-        }
-
-        window.setTimeout(() => {
-          control.textContent = label;
-        }, 1400);
-      });
+  mountOnPage((signal) => {
+    const zh = document.documentElement.lang === 'zh';
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-control]').forEach((control) => {
+      const dialog = control.closest('dialog');
+      const value = control.dataset.copyValue ?? '';
+      const label = control.dataset.copyLabel ?? '';
+      let pending = 0;
+      let timer = 0;
+      let fallback: HTMLInputElement | undefined;
+      const reset = () => {
+        ++pending;
+        window.clearTimeout(timer);
+        fallback?.remove();
+        fallback = undefined;
+        control.textContent = label;
+      };
+      signal.addEventListener('abort', reset, { once: true });
+      dialog?.addEventListener('close', reset, { signal });
+      control.addEventListener(
+        'click',
+        async () => {
+          const attempt = ++pending;
+          window.clearTimeout(timer);
+          try {
+            await navigator.clipboard.writeText(value);
+            if (pending !== attempt) return;
+            fallback?.remove();
+            fallback = undefined;
+            control.textContent = control.dataset.copiedLabel ?? label;
+            timer = window.setTimeout(reset, 1800);
+          } catch {
+            if (pending !== attempt) return;
+            if (!fallback) {
+              fallback = document.createElement('input');
+              fallback.type = 'text';
+              fallback.readOnly = true;
+              fallback.value = value;
+              fallback.setAttribute('aria-label', zh ? '可手动复制的内容' : 'Text to copy manually');
+              fallback.className = 'manual-copy';
+              (dialog ?? control.parentElement)?.append(fallback);
+            }
+            control.textContent = zh ? '请手动复制' : 'Copy manually';
+            fallback.focus();
+            fallback.select();
+          }
+        },
+        { signal },
+      );
     });
   });
 </script>

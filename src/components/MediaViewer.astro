@@ -8,18 +8,25 @@ const zh = lang === 'zh';
 
 <dialog id="fluxian-media-viewer" aria-labelledby="media-viewer-title">
   <header>
-    <h2 id="media-viewer-title">{zh ? '图片查看' : 'Image viewer'}</h2>
+    <h2 id="media-viewer-title" aria-live="polite">{zh ? '图片查看' : 'Image viewer'}</h2>
     <div class="viewer-actions">
-      <button type="button" data-media-zoom aria-pressed="false">{zh ? '放大' : 'Zoom'}</button>
+      <button type="button" data-media-zoom aria-pressed="false" data-fit={zh ? '适应屏幕' : 'Fit'}
+        >{zh ? '放大' : 'Zoom'}</button
+      >
       <a href="#" data-media-original download>{zh ? '原图' : 'Original'}</a>
       <button type="button" data-media-close>{zh ? '关闭' : 'Close'}</button>
     </div>
   </header>
   <div class="viewer-stage" data-media-stage>
-    <img src="/assets/brand/favicon.svg" data-media-image alt="" hidden />
+    <img src="/assets/brand/favicon.svg" data-media-image alt="" hidden draggable="false" />
     <p data-media-error hidden role="status">
       {zh ? '图片暂时无法加载，请尝试下载原图。' : 'Image unavailable. Try the original file.'}
     </p>
+  </div>
+  <div data-media-nav hidden>
+    <button type="button" data-media-prev aria-keyshortcuts="ArrowLeft">← {zh ? '上一张' : 'Previous'}</button>
+    <span data-media-counter role="status" aria-atomic="true"></span>
+    <button type="button" data-media-next aria-keyshortcuts="ArrowRight">{zh ? '下一张' : 'Next'} →</button>
   </div>
 </dialog>
 
@@ -29,19 +36,79 @@ const zh = lang === 'zh';
   mountOnPage((signal) => {
     const dialog = document.querySelector<HTMLDialogElement>('#fluxian-media-viewer');
     if (!dialog) return;
-    const title = dialog.querySelector<HTMLElement>('#media-viewer-title');
-    const image = dialog.querySelector<HTMLImageElement>('[data-media-image]');
-    const stage = dialog.querySelector<HTMLElement>('[data-media-stage]');
-    const original = dialog.querySelector<HTMLAnchorElement>('[data-media-original]');
-    const zoom = dialog.querySelector<HTMLButtonElement>('[data-media-zoom]');
-    const error = dialog.querySelector<HTMLElement>('[data-media-error]');
-    if (!title || !image || !stage || !original || !zoom || !error) return;
+    const title = dialog.querySelector<HTMLElement>('#media-viewer-title')!;
+    const fallback = title.textContent;
+    const image = dialog.querySelector<HTMLImageElement>('[data-media-image]')!;
+    const stage = dialog.querySelector<HTMLElement>('[data-media-stage]')!;
+    const original = dialog.querySelector<HTMLAnchorElement>('[data-media-original]')!;
+    const zoom = dialog.querySelector<HTMLButtonElement>('[data-media-zoom]')!;
+    const zoomLabel = zoom.textContent;
+    const error = dialog.querySelector<HTMLElement>('[data-media-error]')!;
+    const nav = dialog.querySelector<HTMLElement>('[data-media-nav]')!;
+    const counter = nav.querySelector<HTMLElement>('[data-media-counter]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('[data-media-close]')!;
     let trigger: HTMLAnchorElement | null = null;
-    const setZoom = (expanded: boolean) => {
+    let items: HTMLAnchorElement[] = [];
+    let current = 0;
+    let swipe: { id: number; x: number; y: number } | undefined;
+    let blockClickUntil = 0;
+
+    // Make unlinked, local reading illustrations accessible with the keyboard too.
+    for (const img of document.querySelectorAll<HTMLImageElement>(
+      ':is(.article-page .prose,.course-prose,.riverbound-prose) img[alt][src]',
+    )) {
+      if (!img.alt.trim() || img.closest('a,button,picture,summary,[role="button"]')) continue;
+      const url = new URL(img.src, location.href);
+      if (url.origin !== location.origin || !/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(url.pathname)) continue;
+      const link = document.createElement('a');
+      link.href = url.href;
+      link.dataset.mediaViewer = '';
+      img.before(link);
+      link.append(img);
+    }
+
+    const zoomed = () => stage.hasAttribute('data-zoomed');
+    const setZoom = (expanded: boolean, pointer?: MouseEvent) => {
+      const box = image.getBoundingClientRect();
+      const x = pointer && box.width ? (pointer.clientX - box.left) / box.width : 0.5;
+      const y = pointer && box.height ? (pointer.clientY - box.top) / box.height : 0.5;
       stage.toggleAttribute('data-zoomed', expanded);
+      if (expanded) stage.tabIndex = 0;
+      else stage.removeAttribute('tabindex');
       zoom.setAttribute('aria-pressed', String(expanded));
-      stage.scrollTop = 0;
-      stage.scrollLeft = 0;
+      zoom.textContent = expanded ? zoom.dataset.fit! : zoomLabel;
+      if (!expanded) {
+        image.style.removeProperty('width');
+        stage.scrollTo(0, 0);
+        return;
+      }
+      // Keep the tapped detail centred. Native scrolling pans the enlarged image.
+      image.style.width = Math.max(box.width * 2, Math.min(image.naturalWidth, stage.clientWidth * 3)) + 'px';
+      stage.scrollTo(image.clientWidth * x - stage.clientWidth / 2, image.clientHeight * y - stage.clientHeight / 2);
+    };
+    const show = (index: number) => {
+      const link = items[index];
+      if (!link) return;
+      const source = link.querySelector('img')!;
+      current = index;
+      setZoom(false);
+      title.textContent =
+        link.closest('figure')?.querySelector('figcaption')?.textContent?.trim() ||
+        link.getAttribute('aria-label') ||
+        source.alt ||
+        fallback;
+      title.title = title.textContent ?? '';
+      image.alt = source.alt;
+      error.hidden = true;
+      image.hidden = false;
+      original.href = link.href;
+      image.src = link.href;
+      zoom.disabled = !image.complete || !image.naturalWidth;
+      nav.hidden = items.length < 2;
+      counter.textContent = index + 1 + ' / ' + items.length;
+    };
+    const step = (delta: number) => {
+      if (items.length > 1) show((current + delta + items.length) % items.length);
     };
     document.addEventListener(
       'click',
@@ -50,40 +117,104 @@ const zh = lang === 'zh';
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || document.querySelector('dialog[open]'))
           return;
         const link = event.target.closest<HTMLAnchorElement>('a[data-media-viewer]');
-        const source = link?.querySelector('img');
-        if (!link || !source) return;
-        const url = new URL(link.href, location.href);
-        if (url.origin !== location.origin) return;
+        if (!link) return;
+        const group = link.closest('.photo-sequence,.course-prose,.article-page,main') ?? document;
+        items = Array.from(group.querySelectorAll<HTMLAnchorElement>('a[data-media-viewer][href]')).filter(
+          (a) => a.origin === location.origin && a.querySelector('img') && a.getClientRects().length,
+        );
+        const index = items.indexOf(link);
+        if (index < 0) return;
         event.preventDefault();
         trigger = link;
-        title.textContent = link.getAttribute('aria-label') || source.alt || title.textContent;
-        image.alt = source.alt;
-        error.hidden = true;
-        image.hidden = false;
-        zoom.disabled = false;
-        original.href = url.href;
-        setZoom(false);
-        image.src = url.href;
+        blockClickUntil = 0;
+        show(index);
         dialog.showModal();
+        close.focus({ preventScroll: true });
       },
       { signal },
     );
     image.addEventListener(
       'error',
       () => {
-        if (!dialog.open) return;
+        if (!dialog.open || !image.complete || image.naturalWidth) return;
+        setZoom(false);
         image.hidden = true;
         error.hidden = false;
         zoom.disabled = true;
       },
       { signal },
     );
-    zoom.addEventListener('click', () => setZoom(!stage.hasAttribute('data-zoomed')), { signal });
-    dialog.querySelector('[data-media-close]')?.addEventListener('click', () => dialog.close(), { signal });
+    image.addEventListener(
+      'load',
+      () => {
+        zoom.disabled = false;
+      },
+      { signal },
+    );
+    zoom.addEventListener('click', () => setZoom(!zoomed()), { signal });
+    image.addEventListener(
+      'click',
+      (event) => {
+        if (performance.now() >= blockClickUntil && image.naturalWidth) setZoom(!zoomed(), event);
+      },
+      { signal },
+    );
+    stage.addEventListener(
+      'pointerdown',
+      (event) => {
+        swipe = undefined;
+        if (zoomed() || items.length < 2 || event.pointerType === 'mouse' || !event.isPrimary) return;
+        swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      },
+      { signal },
+    );
+    stage.addEventListener(
+      'pointercancel',
+      () => {
+        swipe = undefined;
+      },
+      { signal },
+    );
+    stage.addEventListener(
+      'pointerup',
+      (event) => {
+        if (swipe?.id !== event.pointerId) return;
+        const dx = event.clientX - swipe.x,
+          dy = event.clientY - swipe.y;
+        swipe = undefined;
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) blockClickUntil = performance.now() + 400;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) step(dx < 0 ? 1 : -1);
+      },
+      { signal },
+    );
+    nav.querySelector('[data-media-prev]')!.addEventListener('click', () => step(-1), { signal });
+    nav.querySelector('[data-media-next]')!.addEventListener('click', () => step(1), { signal });
+    dialog.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          if (items.length < 2 || (zoomed() && event.target === stage)) return;
+          event.preventDefault();
+          step(event.key === 'ArrowRight' ? 1 : -1);
+        }
+      },
+      { signal },
+    );
+    close.addEventListener('click', () => dialog.close(), { signal });
+    stage.addEventListener(
+      'click',
+      (event) => {
+        if (event.target === stage && !zoomed() && performance.now() >= blockClickUntil) dialog.close();
+      },
+      { signal },
+    );
     dialog.addEventListener(
       'close',
       () => {
         image.removeAttribute('src');
+        items = [];
+        swipe = undefined;
         trigger?.focus({ preventScroll: true });
         trigger = null;
       },
@@ -91,7 +222,6 @@ const zh = lang === 'zh';
     );
   });
 </script>
-
 <style>
   dialog {
     width: 100%;
@@ -101,127 +231,147 @@ const zh = lang === 'zh';
     margin: 0;
     padding: var(--space-4);
     border: 0;
-    background: #202020;
-    color: #e8e8e8;
+    background: #131516;
+    color: #efece5;
     --line: #5d5d5d;
     --accent: #c7dce8;
     color-scheme: dark;
+    overscroll-behavior: contain;
   }
-
+  :global(html[data-theme='dark']) dialog {
+    --accent: #dec091;
+  }
   dialog[open] {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-
-  dialog::backdrop {
-    background: rgba(8, 10, 11, 0.6);
-  }
-
-  header,
-  .viewer-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     gap: var(--space-2);
   }
-
+  dialog::backdrop {
+    background: #101113;
+  }
+  header,
+  .viewer-actions,
+  [data-media-nav] {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+  }
   header {
     justify-content: space-between;
   }
-
   h2 {
     margin: 0;
     font-size: var(--text-body);
     overflow-wrap: anywhere;
+    max-height: 19dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
   }
-
   button,
   a {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
+    justify-content: center;
     padding: 6px 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
+    white-space: nowrap;
     cursor: pointer;
   }
-
-  button[aria-pressed='true'] {
+  button[aria-pressed='true'],
+  button:hover,
+  a:hover {
     border-color: var(--accent);
     color: var(--accent);
   }
-
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  [data-media-nav] {
+    justify-content: center;
+    gap: clamp(8px, 4vw, 24px);
+  }
+  [data-media-nav] button {
+    border-color: transparent;
+  }
+  [data-media-counter] {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
   .viewer-stage {
     display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    overscroll-behavior: contain;
   }
-
+  .viewer-stage:not([data-zoomed]) {
+    touch-action: pan-y pinch-zoom;
+  }
   img {
     display: block;
     max-width: 100%;
-    max-height: 80dvh;
-    object-fit: contain;
+    max-height: 100%;
+    min-height: 0;
+    min-width: 0;
+    cursor: zoom-in;
+    user-select: none;
   }
-
   .viewer-stage[data-zoomed] {
-    display: block;
+    display: flex;
+    align-items: flex-start;
   }
-
   [data-zoomed] img {
-    width: min(200vw, 2400px);
+    margin: auto;
+    flex-shrink: 0;
+    height: auto;
     max-width: none;
     max-height: none;
+    cursor: zoom-out;
   }
-
   [hidden] {
     display: none !important;
   }
-
-  @media screen and (max-width: 900px) {
+  @media (max-width: 900px), (max-height: 520px) {
     dialog {
       padding-block: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px));
       padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px));
+      font-size: 0.92rem;
     }
-
-    header,
-    .viewer-actions {
-      min-width: 0;
+    button,
+    a {
+      padding-inline: 8px;
     }
-
     h2 {
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    .viewer-stage:not([data-zoomed]) img {
-      max-height: 100%;
-      min-height: 0;
-    }
-
-    .viewer-stage {
-      overscroll-behavior: contain;
+      font-size: 0.92rem;
     }
   }
-
-  @media screen and (max-width: 480px) {
+  @media (max-width: 540px) {
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
     .viewer-actions {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       width: 100%;
     }
-
     .viewer-actions :is(button, a) {
-      justify-content: center;
       min-width: 0;
-      padding-inline: 6px;
+      padding-inline: 4px;
     }
   }
-
 </style>

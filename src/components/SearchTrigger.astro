@@ -11,6 +11,8 @@ const { lang } = Astro.props;
   data-command-open
   aria-label={lang === 'zh' ? '全站搜索与快捷操作' : 'Search and commands'}
   aria-haspopup="dialog"
+  title={lang === 'zh' ? '全站搜索 · Ctrl / ⌘ K' : 'Search · Ctrl / ⌘ K'}
+  aria-keyshortcuts="Control+k Meta+k"
   hidden
 >
   <svg

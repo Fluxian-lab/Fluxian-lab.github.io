@@ -14,15 +14,29 @@ const title = topic ? topic[lang] : zh ? '知识主题' : 'Knowledge topics';
 const path = topic ? topicPath(topic.id, lang) : prefix + '/topics/';
 const alternate = topic ? topicPath(topic.id, zh ? 'en' : 'zh') : (zh ? '/en' : '') + '/topics/';
 const entries = topic ? await topicEntries(topic, lang) : [];
-const groups = [
-  { id: 'project', title: zh ? '科研与工程项目' : 'Research and engineering' },
-  { id: 'course', title: zh ? '课程' : 'Courses (Chinese-language lessons)' },
-  { id: 'resource', title: zh ? '复习资料' : 'Study materials' },
-].map((group) => ({ ...group, entries: entries.filter((entry) => entry.kind === group.id) }));
+const groups = (
+  [
+    { id: 'project', title: zh ? '科研与工程项目' : 'Research and engineering' },
+    { id: 'course', title: zh ? '课程' : 'Courses (Chinese-language lessons)' },
+    { id: 'resource', title: zh ? '复习资料' : 'Study materials' },
+  ] as const
+).map((group) => ({ ...group, entries: entries.filter((entry) => entry.kind === group.id) }));
+const populated = groups.filter((group) => group.entries.length);
 const catalog = topic
   ? []
   : await Promise.all(
-      knowledgeTopics.map(async (item) => ({ ...item, count: (await topicEntries(item, lang)).length })),
+      knowledgeTopics.map(async (item) => {
+        const related = await topicEntries(item, lang);
+        const summary = groups.flatMap((group) => {
+          const count = related.filter((entry) => entry.kind === group.id).length;
+          if (!count) return [];
+          const labels = zh
+            ? { project: '个项目', course: '节课', resource: '份资料' }
+            : { project: 'project', course: 'lesson', resource: 'file' };
+          return count + ' ' + labels[group.id] + (!zh && count !== 1 ? 's' : '');
+        });
+        return { ...item, summary: summary.join(' · ') };
+      }),
     );
 ---
 
@@ -36,43 +50,46 @@ const catalog = topic
   <section class="topic-page">
     {topic && <a href={prefix + '/topics/'}>{zh ? '← 全部主题' : '← All topics'}</a>}
     <header>
-      <p class="topic-kicker">FLUXIAN-LAB / KNOWLEDGE</p>
       <h1>{title}</h1>
-      <p>
-        {
-          zh
-            ? '通过真实的内容关联，探索项目、课程与复习资料。'
-            : 'Explore projects, courses and study materials through curated connections.'
-        }
-      </p>
+      {
+        populated.length > 1 && (
+          <nav aria-label={zh ? '主题目录' : 'On this page'}>
+            {populated.map((group) => (
+              <a href={'#topic-' + group.id}>
+                {group.title} <span>{group.entries.length}</span>
+              </a>
+            ))}
+          </nav>
+        )
+      }
     </header>
     {
       topic ? (
-        groups
-          .filter((group) => group.entries.length > 0)
-          .map((group) => (
-            <section class="topic-group">
-              <h2>{group.title}</h2>
-              <ul>
-                {group.entries.map((entry) => (
-                  <li>
-                    <a href={entry.href}>{entry.title}</a>
-                    <p>{entry.description}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))
+        populated.map((group) => (
+          <section class="topic-group" id={'topic-' + group.id}>
+            <h2>{group.title}</h2>
+            <ul>
+              {group.entries.map((entry) => (
+                <li>
+                  <a href={entry.href}>
+                    <span>{entry.title}</span>
+                    <small>{entry.description}</small>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       ) : (
         <ul class="topic-catalog">
           {catalog
-            .filter((item) => item.count > 0)
+            .filter((item) => item.summary)
             .map((item) => (
               <li>
-                <a href={topicPath(item.id, lang)}>{item[lang]}</a>
-                <p>
-                  {item.count} {zh ? '项内容' : 'items'}
-                </p>
+                <a href={topicPath(item.id, lang)}>
+                  <span>{item[lang]}</span>
+                  <small>{item.summary}</small>
+                </a>
               </li>
             ))}
         </ul>
@@ -92,9 +109,17 @@ const catalog = topic
     margin-block: 16px 32px;
   }
 
-  .topic-kicker {
-    font-family: var(--font-mono);
-    letter-spacing: 0.08em;
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 22px;
+  }
+  nav a {
+    gap: 8px;
+  }
+  nav span {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
   }
 
   h1 {
@@ -113,13 +138,12 @@ const catalog = topic
 
   .topic-catalog {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 0 36px;
   }
 
   li {
     min-width: 0;
     border-bottom: 1px solid var(--line);
-    padding-block: 12px;
   }
 
   a {
@@ -132,13 +156,41 @@ const catalog = topic
     text-underline-offset: 4px;
   }
 
-  p {
+  li a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 4px 14px;
+    padding: 16px 6px;
+    text-decoration: none;
+    line-height: 1.6;
+  }
+  li a::after {
+    content: '';
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 8px;
+    height: 8px;
+    border-block-start: 1px solid currentColor;
+    border-inline-end: 1px solid currentColor;
+    transform: rotate(45deg);
+    margin-inline-end: 6px;
+    color: var(--accent);
+  }
+  li small {
+    grid-column: 1;
     color: var(--muted);
-    line-height: 1.7;
+    font-size: var(--text-small);
+  }
+  li a:is(:hover, :active, :focus-visible) {
+    background-color: color-mix(in srgb, var(--accent) 9%, transparent);
+    color: var(--accent);
   }
 
   .topic-group {
     margin-block: 28px;
+    padding: 0;
+    scroll-margin-block-start: 12px;
   }
 
   @media (max-width: 600px) {

@@ -20,14 +20,16 @@ export interface Props {
 
 const { lang } = Astro.props;
 const isZh = lang === 'zh';
-const featuredTopics = ['ai-agents', 'computational-chemistry', 'research-workflows', 'education-tools']
-  .flatMap((id) => knowledgeTopics.filter((topic) => topic.id === id));
+const featuredTopics = ['ai-agents', 'computational-chemistry', 'research-workflows', 'education-tools'].flatMap((id) =>
+  knowledgeTopics.filter((topic) => topic.id === id),
+);
 const subjectCounts = new Map<string, number>();
 for (const material of getStudyMaterials()) {
   if (material.subject) subjectCounts.set(material.subject, (subjectCounts.get(material.subject) ?? 0) + 1);
 }
 const studySubjects = [...subjectCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
-const subjectHref = (subject: string) => routePath('resources', lang) + '?' + new URLSearchParams({ subject }).toString();
+const subjectHref = (subject: string) =>
+  routePath('resources', lang) + '?' + new URLSearchParams({ subject }).toString();
 const featuredProjects = projects.slice(0, 3);
 const otherProjects = projects.slice(3);
 const sections = [
@@ -90,12 +92,18 @@ const sections = [
       <CrystalDivider />
       <CrystalHeading title={sections[1].title} index="02 / KNOWLEDGE" />
       <div class="entry-list knowledge-entries">
-        {featuredTopics.map((topic) => (
-          <a class="editorial-entry" href={topicPath(topic.id, lang)} data-home-topic={topic.id}>
-            <h3>{topic[lang]} ↗</h3>
-            <p>{topic.aliases.filter((alias) => isZh ? /[\u3400-\u9fff]/.test(alias) : !/[\u3400-\u9fff]/.test(alias)).join(' · ')}</p>
-          </a>
-        ))}
+        {
+          featuredTopics.map((topic) => (
+            <a class="editorial-entry" href={topicPath(topic.id, lang)} data-home-topic={topic.id}>
+              <h3>{topic[lang]} ↗</h3>
+              <p>
+                {topic.aliases
+                  .filter((alias) => (isZh ? /[\u3400-\u9fff]/.test(alias) : !/[\u3400-\u9fff]/.test(alias)))
+                  .join(' · ')}
+              </p>
+            </a>
+          ))
+        }
       </div>
       <a class="text-link fx-action" href={routePath('topics', lang)}>
         {isZh ? '浏览全部知识主题' : 'Explore all knowledge topics'} ↗
@@ -111,15 +119,18 @@ const sections = [
             {isZh ? '课程复习笔记与原创整理，公开下载。' : 'Original study notes and course materials for download.'}
           </p>
         </a>
-        {studySubjects.length > 0 && (
-          <div class="subject-shortcuts" role="group" aria-label={isZh ? '按科目直达' : 'Browse by subject'}>
-            {studySubjects.map(([subject, count]) => (
-              <a href={subjectHref(subject)} data-home-subject={subject}>
-                <span>{subject}</span><span class="subject-count">{count}</span>
-              </a>
-            ))}
-          </div>
-        )}
+        {
+          studySubjects.length > 0 && (
+            <div class="subject-shortcuts" role="group" aria-label={isZh ? '按科目直达' : 'Browse by subject'}>
+              {studySubjects.map(([subject, count]) => (
+                <a href={subjectHref(subject)} data-home-subject={subject}>
+                  <span>{subject}</span>
+                  <span class="subject-count">{count}</span>
+                </a>
+              ))}
+            </div>
+          )
+        }
         <a class="editorial-entry" href={`${coursePaths[lang]}/`}>
           <h3>{isZh ? 'AI 编程与科研效率' : 'AI programming and research efficiency'} ↗</h3>
         </a>
@@ -167,35 +178,6 @@ const sections = [
         })
         .catch(() => {});
     }
-    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.section-links a'));
-    const sections = links.map((link) => document.getElementById(link.hash.slice(1)));
-    const home = document.querySelector<HTMLElement>('.editorial-home');
-    const dock = document.querySelector<HTMLElement>('.section-dock');
-    let queued = false;
-    const update = () => {
-      queued = false;
-      const scroll = Math.max(0, window.scrollY);
-      home?.toggleAttribute('data-reading', scroll > innerHeight * 0.35);
-      dock?.toggleAttribute('data-docked', innerWidth <= 900 && dock.getBoundingClientRect().top <= 8);
-      let active = 0;
-      sections.forEach((section, index) => {
-        if (section && section.getBoundingClientRect().top < innerHeight * 0.3) active = index;
-      });
-      if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 4) active = links.length - 1;
-      links.forEach((link, index) => {
-        if (index === active) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
-    };
-    const schedule = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(update);
-    };
-    addEventListener('scroll', schedule, { passive: true, signal });
-    addEventListener('resize', schedule, { signal });
-    addEventListener('hashchange', schedule, { signal });
-    schedule();
   });
 </script>
 
@@ -451,7 +433,7 @@ const sections = [
     }
 
     :global(body:has(.sa-nav:not([data-scroll-hidden]))) .section-dock[data-docked] {
-      --home-dock-top: calc(var(--fx-header-height, 100px) + env(safe-area-inset-top, 0px));
+      --home-dock-top: var(--fx-header-height, 100px);
     }
 
     .section-dock[data-docked] .section-links {
@@ -462,7 +444,7 @@ const sections = [
       z-index: 10;
       background: var(--coal);
       border-color: var(--line);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      transition: top var(--fx-motion-focus) var(--fx-ease);
     }
 
     .section-links {

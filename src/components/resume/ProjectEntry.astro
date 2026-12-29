@@ -42,6 +42,7 @@ const href = `${isZh ? '' : '/en'}${project.path}`;
   ]}
   href={href}
   data-project={project.id}
+  data-search-title={!nested && !home ? project[isZh ? 'en' : 'zh'].title : undefined}
 >
   {
     project.cover && (

@@ -7,23 +7,26 @@ interface LightboxItem {
 interface Props {
   items: LightboxItem[];
   label: string;
+  zoomLabel: string;
+  fitLabel: string;
   closeLabel: string;
   previousLabel: string;
   nextLabel: string;
 }
 
-const { items, label, closeLabel, previousLabel, nextLabel } = Astro.props;
+const { items, label, zoomLabel, fitLabel, closeLabel, previousLabel, nextLabel } = Astro.props;
 const fallbackSrc = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
 const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
 ---
 
 <dialog class="lightbox" id="lightbox" aria-label={label}>
-  <p class="lightbox-title" id="lb-title"></p>
+  <p class="lightbox-title" id="lb-title" aria-live="polite"></p>
+  <button class="lightbox-zoom" id="lb-zoom" type="button" aria-pressed="false" data-fit={fitLabel}>{zoomLabel}</button>
   <button class="lightbox-close" id="lb-close" type="button" aria-label={closeLabel}>✕</button>
   <button class="lightbox-nav lightbox-prev" id="lb-prev" type="button" aria-label={previousLabel}>‹</button>
   <button class="lightbox-nav lightbox-next" id="lb-next" type="button" aria-label={nextLabel}>›</button>
   <div class="lightbox-image-wrap">
-    <img id="lb-img" src={fallbackSrc} alt="" />
+    <img id="lb-img" src={fallbackSrc} alt="" draggable="false" />
   </div>
   <div class="lightbox-counter" id="lb-counter" role="status" aria-live="polite"></div>
 </dialog>
@@ -31,7 +34,9 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
 <div id="lightbox-items" data-items={serializedItems} hidden></div>
 
 <script>
-  (function () {
+  import { mountOnPage } from '../lib/pageLifecycle';
+
+  mountOnPage(() => {
     const config = document.getElementById('lightbox-items');
     const dialog = document.getElementById('lightbox');
     const img = document.getElementById('lb-img');
@@ -60,14 +65,45 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
     const lightboxNext = nextButton;
     const lightboxCounter = counter;
 
+    const zoomButton = lightbox.querySelector<HTMLButtonElement>('#lb-zoom')!;
+    const zoomLabel = zoomButton.textContent;
+    const stage = lightbox.querySelector<HTMLElement>('.lightbox-image-wrap')!;
+    const zoomed = () => stage.hasAttribute('data-zoomed');
+
+    function setZoom(enlarge: boolean, tap?: MouseEvent) {
+      if (enlarge && (!lightboxImage.complete || lightboxImage.naturalWidth <= 1)) return;
+      const rect = lightboxImage.getBoundingClientRect();
+      stage.toggleAttribute('data-zoomed', enlarge);
+      zoomButton.setAttribute('aria-pressed', String(enlarge));
+      zoomButton.textContent = enlarge ? zoomButton.dataset.fit! : zoomLabel;
+      if (!enlarge) {
+        lightboxImage.style.removeProperty('width');
+        stage.removeAttribute('tabindex');
+        stage.scrollTo(0, 0);
+        return;
+      }
+      stage.tabIndex = 0;
+      const x = tap ? (tap.clientX - rect.left) / rect.width : 0.5;
+      const y = tap ? (tap.clientY - rect.top) / rect.height : 0.5;
+      lightboxImage.style.width =
+        Math.max(rect.width * 2, Math.min(lightboxImage.naturalWidth, stage.clientWidth * 4)) + 'px';
+      stage.scrollTo(
+        lightboxImage.clientWidth * x - stage.clientWidth / 2,
+        lightboxImage.clientHeight * y - stage.clientHeight / 2,
+      );
+    }
+
     let currentIndex = 0;
     let opener: HTMLAnchorElement | null = null;
 
     function renderCurrent() {
       const item = items[currentIndex] ?? items[0]!;
+      setZoom(false);
       lightboxImage.classList.remove('lb-fade');
       lightboxImage.src = item.src;
       lightboxImage.alt = item.alt;
+      // Keep keyboard focus inside the dialog while the next image decodes.
+      zoomButton.setAttribute('aria-disabled', String(!lightboxImage.complete || lightboxImage.naturalWidth <= 1));
       if (title) title.textContent = item.alt;
       lightboxCounter.textContent = `${currentIndex + 1} / ${items.length}`;
       void lightboxImage.offsetWidth;
@@ -99,15 +135,34 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
       });
     });
 
-    let touchX = 0;
-    lightbox.addEventListener('touchstart', function (event) {
-      touchX = event.touches[0]?.clientX ?? 0;
+    lightboxImage.addEventListener('load', () => {
+      zoomButton.removeAttribute('aria-disabled');
     });
-    lightbox.addEventListener('touchend', function (event) {
-      const diff = touchX - (event.changedTouches[0]?.clientX ?? touchX);
-      if (Math.abs(diff) > 50) go(diff > 0 ? 1 : -1);
+    zoomButton.addEventListener('click', () => setZoom(!zoomed()));
+    let swipe: { x: number; y: number } | undefined;
+    stage.addEventListener(
+      'touchstart',
+      (event) => {
+        const touch = event.touches[0];
+        swipe = !zoomed() && event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : undefined;
+      },
+      { passive: true },
+    );
+    stage.addEventListener('touchcancel', () => {
+      swipe = undefined;
     });
-
+    stage.addEventListener('touchend', (event) => {
+      const touch = event.changedTouches[0];
+      const start = swipe;
+      swipe = undefined;
+      if (zoomed() || !start || !touch || event.touches.length) return;
+      const dx = touch.clientX - start.x;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(touch.clientY - start.y) * 1.5) {
+        if (event.cancelable) event.preventDefault();
+        go(dx < 0 ? 1 : -1);
+      }
+    });
+    lightboxImage.addEventListener('click', (event) => setZoom(!zoomed(), event));
     lightboxClose.addEventListener('click', closeLightbox);
     lightboxPrevious.addEventListener('click', () => go(-1));
     lightboxNext.addEventListener('click', () => go(1));
@@ -115,14 +170,17 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
       if (event.target === lightbox) closeLightbox();
     });
     lightbox.addEventListener('keydown', function (event) {
-      if (event.key === 'ArrowLeft') go(-1);
-      if (event.key === 'ArrowRight') go(1);
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (zoomed() && event.target === stage))
+        return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      go(event.key === 'ArrowLeft' ? -1 : 1);
     });
     lightbox.addEventListener('close', function () {
-      opener?.focus();
+      opener?.focus({ preventScroll: true });
       opener = null;
     });
-  })();
+  });
 </script>
 
 <style>
@@ -152,15 +210,26 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
     display: flex;
     width: calc(100% - 160px);
     max-width: 1440px;
-    max-height: calc(100dvh - 160px);
-    align-items: center;
-    justify-content: center;
+    height: calc(100dvh - 160px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .lightbox-image-wrap:not([data-zoomed]) {
+    touch-action: pan-y pinch-zoom;
+  }
+  .lightbox-image-wrap[data-zoomed] img {
+    max-width: none;
+    max-height: none;
+    cursor: zoom-out;
   }
   .lightbox-image-wrap img {
     max-width: 100%;
-    max-height: calc(100dvh - 160px);
+    max-height: 100%;
+    flex-shrink: 0;
+    margin: auto;
+    cursor: zoom-in;
+    user-select: none;
     border-radius: 4px;
-    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
     object-fit: contain;
     opacity: 0;
     transition: opacity 0.2s ease;
@@ -172,13 +241,16 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
     position: absolute;
     top: 20px;
     left: 28px;
-    right: 84px;
+    right: 148px;
+    max-height: 52px;
+    overflow: auto;
     margin: 0;
     color: #f7f1e7;
     font-size: 1rem;
     line-height: 1.5;
     text-wrap: balance;
   }
+  .lightbox-zoom,
   .lightbox-close,
   .lightbox-nav {
     position: absolute;
@@ -193,6 +265,12 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
     color: #fff;
     cursor: pointer;
   }
+  .lightbox-zoom[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .lightbox-zoom:hover,
+  .lightbox-zoom:focus-visible,
   .lightbox-close:hover,
   .lightbox-nav:hover,
   .lightbox-close:focus-visible,
@@ -200,6 +278,14 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
     background: rgba(255, 255, 255, 0.14);
     outline: 2px solid #fff;
     outline-offset: 2px;
+  }
+  .lightbox-zoom {
+    top: 16px;
+    right: 72px;
+    width: 64px;
+    font-size: 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
   }
   .lightbox-close {
     top: 16px;
@@ -221,7 +307,7 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
   }
   .lightbox-counter {
     position: absolute;
-    bottom: 20px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 8px);
     left: 50%;
     transform: translateX(-50%);
     color: rgba(255, 255, 255, 0.78);
@@ -232,13 +318,22 @@ const serializedItems = JSON.stringify(items).replace(/</g, '\\u003c');
     .lightbox-image-wrap {
       width: calc(100% - 28px);
     }
-    .lightbox-image-wrap,
-    .lightbox-image-wrap img {
-      max-height: calc(100dvh - 220px);
+    .lightbox-title {
+      top: 12px;
+      left: 14px;
+      right: 126px;
+      max-height: 60px;
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+    .lightbox-zoom {
+      top: 8px;
+      right: 58px;
+      width: 58px;
     }
     .lightbox-nav {
       top: auto;
-      bottom: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
       transform: none;
       width: 44px;
       height: 44px;

@@ -141,11 +141,17 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
   if (a.checking) {
     const key = el('div', '', 'fx-rubric');
     if (a.value) key.append(el('p', a.value, 'fx-reply'));
-    key.append(el('strong', '勾出你已经答到的要点'));
+    const checked = el('strong');
+    const updateCount = () => {
+      checked.textContent = '勾出你已经答到的要点　' + a.checked.length + ' / ' + task.points?.length;
+    };
+    updateCount();
+    key.append(checked);
     task.points?.forEach((p, i) =>
       key.append(
         checkbox(p, a.checked.includes(i), () => {
           toggle(a.checked, i);
+          updateCount();
           save();
         }),
       ),
@@ -168,20 +174,48 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
   };
   const warn = el('p', '', 'fx-small fx-warning');
   warn.setAttribute('role', 'alert');
+  warn.id = 'answer-warning-' + (root.dataset.q ?? 'variant');
+  let invalid: HTMLElement | null = null;
+  const clearWarning = () => {
+    if (!invalid) return;
+    invalid.removeAttribute('aria-invalid');
+    invalid.removeAttribute('aria-describedby');
+    invalid = null;
+    warn.textContent = '';
+  };
+  const showWarning = (message: string) => {
+    clearWarning();
+    warn.textContent = message;
+    invalid = root.querySelector<HTMLElement>(
+      '.fx-entry input, .fx-entry textarea, .fx-options input, .fx-step[aria-pressed="false"]',
+    );
+    if (!invalid) return;
+    invalid.setAttribute('aria-invalid', 'true');
+    invalid.setAttribute('aria-describedby', warn.id);
+    invalid.focus({ preventScroll: true });
+    invalid.scrollIntoView({ block: 'nearest' });
+  };
   const submit = () => {
     if (!reply() || (task.type === 'sequence' && a.selected.length !== options.length)) {
-      warn.textContent = task.type === 'sequence' ? '请排完全部步骤。' : '还没作答。也可以先看提示。';
+      showWarning(
+        task.type === 'sequence'
+          ? '还有 ' + (options.length - a.selected.length) + ' 个步骤未排。'
+          : options.length
+            ? '请选择答案。'
+            : '写下答案，或先看提示。',
+      );
       return;
     }
     if (task.type === 'recall') {
       check();
       return;
     }
+    const value = a.value.normalize('NFKC').trim().replace(/^−/, '-');
     if (
       task.type === 'number' &&
-      !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(a.value.normalize('NFKC').trim().replace(/^−/, '-'))
+      (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(Number(value)))
     ) {
-      warn.textContent = '只填数值，单位不用重复写。';
+      showWarning('只填有效数值，单位不用重复写。');
       return;
     }
     const { correct } = evaluate(task, options.length ? a.selected : a.value);
@@ -189,7 +223,22 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
   };
   if (task.type === 'sequence') {
     const order = el('div', '', 'fx-order');
+    order.setAttribute('role', 'status');
+    const undo = button(
+      '撤回上一步',
+      () => {
+        if (!a.selected.length) return;
+        const last = a.selected.pop()!;
+        save();
+        update();
+        labelSteps();
+        if (!a.selected.length) buttons[last]?.focus({ preventScroll: true });
+      },
+      'fx-undo',
+    );
     const update = () => {
+      clearWarning();
+      undo.disabled = !a.selected.length;
       const picked = a.selected.map((i) => options[i]).join(' → ');
       order.textContent = picked || '依次点选步骤，再点一次可撤回。';
     };
@@ -215,7 +264,7 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
       });
     labelSteps();
     steps.append(...buttons);
-    root.append(steps);
+    root.append(steps, undo);
   } else if (options.length) {
     const choices = el('div', '', 'fx-options');
     choices.setAttribute('role', 'group');
@@ -227,6 +276,7 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
       box.name = 'answer-' + (root.dataset.q ?? 'variant');
       box.checked = a.selected.includes(i);
       box.onchange = () => {
+        clearWarning();
         if (task.type === 'choice') a.selected = [i];
         else toggle(a.selected, i);
         save();
@@ -240,6 +290,7 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
     const input = task.type === 'recall' ? el('textarea') : el('input');
     if (input instanceof HTMLInputElement) {
       input.type = 'text';
+      input.enterKeyHint = 'done';
       if (task.type === 'number') input.inputMode = 'decimal';
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !event.isComposing) {
@@ -256,7 +307,7 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
     input.value = a.value;
     input.oninput = () => {
       a.value = input.value;
-      warn.textContent = '';
+      clearWarning();
       save();
     };
     field.append(input);
@@ -266,6 +317,7 @@ export function drawTask(root: HTMLElement, task: Task, a: Attempt, events: Even
   const hint = el('p', task.hint, 'fx-hint');
   hint.hidden = !a.hinted;
   const hintButton = button('提示', () => {
+    clearWarning();
     a.hinted = true;
     save();
     hint.hidden = false;

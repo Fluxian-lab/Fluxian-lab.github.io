@@ -24,6 +24,9 @@ export function publicHref(value: string): string | undefined {
     if ([...paths].some((item) => (item.replace(/\/$/, '') || '/') === base)) return path;
     const topic = /^\/(?:en\/)?topics\/([a-z0-9-]+)\/?$/.exec(path);
     if (topic && topics.some((item) => item.id === topic[1])) return path;
+    // Match only the single-slug routes defined by the article and riverbound schemas.
+    const publication = /^\/(?:articles|riverbound)\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path);
+    if (publication?.[1] && publication[1].length <= 80) return path;
     if (/^\/(?:en\/)?silicon-ashes\/(?:writing|courses)(?:\/[a-z0-9_-]+)*\/?$/i.test(path)) return path;
     if (/^\/study-materials\/.+\.(pdf|docx|pptx|xlsx|txt|md|zip|png|jpe?g)$/i.test(path)) return path;
   } catch {}

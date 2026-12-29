@@ -1,11 +1,19 @@
 ---
+import '../styles/interaction.css';
 interface Props {
   lang: string;
 }
 const { lang } = Astro.props;
 ---
 
-<button type="button" class="back-to-top" data-back-top hidden aria-label={lang === 'zh' ? '返回顶部' : 'Back to top'}>
+<button
+  type="button"
+  class="back-to-top"
+  data-back-top
+  hidden
+  data-top-label={lang === 'zh' ? '返回顶部' : 'Back to top'}
+  aria-label={lang === 'zh' ? '返回顶部' : 'Back to top'}
+>
   <svg
     width="20"
     height="20"
@@ -17,10 +25,12 @@ const { lang } = Astro.props;
   >
     <path d="M12 19V5m-6 6 6-6 6 6"></path>
   </svg>
+  <span hidden>{lang === 'zh' ? '回到刚才的位置' : 'Return to position'}</span>
 </button>
 
 <script>
   import { mountOnPage } from '../lib/pageLifecycle';
+  import { sectionNavigation } from '../lib/sectionNavigation';
   import { supportsContinuousGravity } from '../lib/continuousRoutes';
 
   mountOnPage((signal) => {
@@ -28,6 +38,16 @@ const { lang } = Astro.props;
     if (!header) return;
     const root = document.documentElement;
     const backTop = document.querySelector<HTMLButtonElement>('[data-back-top]');
+    const sections = sectionNavigation(signal);
+    const restoreLabel = backTop?.querySelector('span');
+    let returnY = 0;
+    function remember(position: number) {
+      returnY = position;
+      if (!backTop || !restoreLabel) return;
+      restoreLabel.hidden = !position;
+      backTop.setAttribute('aria-label', (position ? restoreLabel.textContent : backTop.dataset.topLabel) ?? '');
+      backTop.toggleAttribute('data-return', !!position);
+    }
     const measureHeader = () => root.style.setProperty('--fx-header-height', `${header.offsetHeight}px`);
     const observer = new ResizeObserver(measureHeader);
     observer.observe(header);
@@ -39,8 +59,11 @@ const { lang } = Astro.props;
     let queued = false;
     const update = () => {
       queued = false;
+      if (signal.aborted) return;
       const current = Math.max(0, scrollY);
-      if (backTop) backTop.hidden = current < innerHeight * 1.25;
+      if (returnY && current > 32) remember(0);
+      if (backTop) backTop.hidden = !returnY && current < innerHeight * 1.25;
+      sections?.(current, header.offsetHeight);
       const next = Math.sign(current - previous);
       if (next && next !== direction) {
         direction = next;
@@ -56,6 +79,18 @@ const { lang } = Astro.props;
       } else if (hidden) {
         header.setAttribute('data-scroll-hidden', '');
       }
+      // Hide the floating button over small-screen text until the reader turns back or reaches the end.
+      if (
+        backTop &&
+        !returnY &&
+        !backTop.hidden &&
+        innerWidth <= 600 &&
+        header.hasAttribute('data-scroll-hidden') &&
+        current + innerHeight < document.documentElement.scrollHeight - 64 &&
+        !backTop.matches(':focus-visible')
+      ) {
+        backTop.hidden = true;
+      }
       previous = current;
     };
     const schedule = () => {
@@ -65,15 +100,41 @@ const { lang } = Astro.props;
     };
     window.addEventListener('scroll', schedule, { passive: true, signal });
     window.addEventListener('resize', schedule, { signal });
+    window.addEventListener('hashchange', schedule, { signal });
+    // Keep a shared resource link or filter when switching to the same page in another language.
+    const alternate = header.querySelector<HTMLAnchorElement>('.language-link');
+    alternate?.addEventListener(
+      'click',
+      () => {
+        const target = new URL(alternate.href);
+        const path = (value: string) => value.replace(/^\/en(?=\/|$)/, '').replace(/\/$/, '');
+        if (path(target.pathname) !== path(location.pathname)) return;
+        const hash = location.hash;
+        target.hash = document.getElementById(hash.slice(1)) ? hash : '';
+        if (path(location.pathname) === '/resources') {
+          const current = new URLSearchParams(location.search);
+          for (const key of ['subject', 'folder', 'format', 'q']) {
+            const value = current.get(key);
+            if (value) target.searchParams.set(key, value);
+            else target.searchParams.delete(key);
+          }
+        }
+        alternate.href = target.href;
+      },
+      { signal },
+    );
     backTop?.addEventListener(
       'click',
       () => {
+        const destination = returnY;
+        remember(destination ? 0 : window.scrollY);
         const main = document.querySelector<HTMLElement>('main');
-        if (main) {
+        if (main && !destination) {
           if (!main.hasAttribute('tabindex')) main.tabIndex = -1;
           main.focus({ preventScroll: true });
         }
-        window.scrollTo({ top: 0, behavior: 'instant' });
+        window.scrollTo({ top: destination, behavior: 'instant' });
+        schedule();
       },
       { signal },
     );
@@ -101,7 +162,10 @@ const { lang } = Astro.props;
     z-index: 5;
     right: max(16px, env(safe-area-inset-right));
     bottom: max(20px, env(safe-area-inset-bottom));
-    display: grid;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     width: 44px;
     height: 44px;
     place-items: center;
@@ -112,7 +176,19 @@ const { lang } = Astro.props;
     cursor: pointer;
   }
 
-  .back-to-top[hidden] {
+  .back-to-top[data-return] {
+    width: auto;
+    padding-inline: 12px;
+    font: inherit;
+    font-size: var(--text-small);
+  }
+
+  .back-to-top[data-return] svg {
+    transform: rotate(180deg);
+  }
+
+  .back-to-top[hidden],
+  .back-to-top span[hidden] {
     display: none;
   }
 

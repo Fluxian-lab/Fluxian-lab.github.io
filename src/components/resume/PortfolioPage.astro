@@ -46,7 +46,7 @@ const description = detail?.summary ?? title;
     </nav>
     <h1>{title}</h1>
     {detail && <p class="intro">{detail.summary}</p>}
-    <KnowledgeTopicLinks {lang} projectId={project?.id} />
+    {!isIndex && <KnowledgeTopicLinks {lang} projectId={project?.id} />}
   </header>
 
   <div class="container portfolio-body">
@@ -54,6 +54,7 @@ const description = detail?.summary ?? title;
       isIndex ? (
         <>
           <PortfolioProjects lang={lang} />
+          <KnowledgeTopicLinks {lang} />
           <div class="related-links">
             <a class="btn" href={routePath('resume-academic', lang)}>
               {isZh ? '科研简历' : 'Curriculum vitae'}

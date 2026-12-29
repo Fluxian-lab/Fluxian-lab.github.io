@@ -8,35 +8,60 @@ const isZh = lang === 'zh';
 ---
 
 <dialog id="fluxian-command" aria-labelledby="command-title" data-lang={lang}>
-  <div class="command-heading">
-    <h2 id="command-title">{isZh ? '搜索与快捷操作' : 'Search and commands'}</h2>
-    <button type="button" data-command-close aria-label={isZh ? '关闭' : 'Close'}>×</button>
+  <h2 id="command-title">{isZh ? '搜索与快捷操作' : 'Search and commands'}</h2>
+  <div class="command-bar">
+    <div class="command-input">
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <circle cx="10.5" cy="10.5" r="5.5"></circle>
+        <path d="m15 15 5 5"></path>
+      </svg>
+      <input
+        type="search"
+        role="combobox"
+        aria-controls="command-matches"
+        aria-autocomplete="list"
+        aria-expanded="false"
+        aria-label={isZh ? '输入搜索词' : 'Search'}
+        placeholder={isZh ? '项目、文章、资料或指令…' : 'Projects, writing, resources…'}
+        enterkeyhint="go"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+        maxlength="160"
+      />
+      <button type="button" data-command-clear hidden>{isZh ? '清空' : 'Clear'}</button>
+    </div>
+    <button type="button" data-command-close aria-label={isZh ? '关闭搜索' : 'Close search'}>
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        aria-hidden="true"
+      >
+        <path d="M6 6l12 12M18 6 6 18"></path>
+      </svg>
+    </button>
   </div>
-  <label class="command-input">
-    <svg
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      aria-hidden="true"
-    >
-      <circle cx="10.5" cy="10.5" r="5.5"></circle>
-      <path d="m15 15 5 5"></path>
-    </svg>
-    <input
-      type="search"
-      aria-label={isZh ? '输入搜索词' : 'Search'}
-      placeholder={isZh ? '项目、文章、资源或指令…' : 'Projects, writing, resources or commands…'}
-      autocomplete="off"
-    />
-  </label>
-  <p class="command-status" aria-live="polite"></p>
-  <div class="command-results" aria-label={isZh ? '搜索结果' : 'Results'}></div>
-  <div class="command-footer">
-    <span>↑ ↓ · Enter · Esc</span>
-    <span>FLUXIAN-LAB</span>
+  <div class="command-notice">
+    <p class="command-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <button type="button" data-command-retry hidden>{isZh ? '重试' : 'Retry'}</button>
+  </div>
+  <div id="command-matches" role="listbox" class="command-results" aria-label={isZh ? '搜索结果' : 'Results'}></div>
+  <div class="command-footer" aria-hidden="true">
+    <span>↑ ↓ {isZh ? '选择' : 'Select'}</span>
+    <span>Enter {isZh ? '打开' : 'Open'}</span>
+    <span>Esc {isZh ? '关闭' : 'Close'}</span>
   </div>
 </dialog>
 
@@ -46,193 +71,225 @@ const isZh = lang === 'zh';
 
 <style>
   dialog {
-    width: min(560px, calc(100% - 32px));
-    max-height: min(720px, 85dvh);
+    --panel-height: var(--command-height, 100dvh);
+    --panel-inset: min(12dvh, 108px);
+    position: fixed;
+    inset: calc(var(--command-top, 0px) + var(--panel-inset)) 0 auto;
+    margin: 0 auto;
+    width: min(600px, 100% - 32px);
+    max-width: 100%;
+    max-height: min(694px, var(--panel-height) - var(--panel-inset) - 12px);
+    overflow: hidden;
+    overscroll-behavior: contain;
     border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 16px;
+    border-radius: var(--radius-control);
+    padding: 10px 16px 12px;
     background: var(--brand-modal);
-    backdrop-filter: blur(24px);
+    backdrop-filter: blur(var(--fx-glass-03));
     color: var(--ink);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+    font-family: var(--font-body);
   }
-
+  @media screen {
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+  }
   dialog::backdrop {
     background: rgba(8, 10, 11, 0.6);
   }
-
-  .command-heading,
+  /* Give the dialog a name without repeating the search field's label. */
+  h2 {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    margin: 0;
+  }
+  .command-bar,
+  .command-notice,
   .command-footer,
   .command-input {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
   }
-
-  .command-heading h2 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-  }
-
-  .command-heading button {
-    display: grid;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font-size: 1.4rem;
-    cursor: pointer;
-  }
-
-  .command-input {
-    justify-content: flex-start;
-    margin-block: 8px 12px;
+  .command-bar {
     border-bottom: 1px solid var(--line);
-    padding: 0 8px;
-    color: var(--secondary);
+    padding-bottom: 4px;
   }
-
+  .command-bar:focus-within {
+    border-color: var(--accent);
+  }
+  .command-input {
+    flex: 1;
+    min-width: 0;
+    padding-left: 6px;
+    color: var(--muted);
+  }
+  .command-input svg,
+  button {
+    flex-shrink: 0;
+  }
   input {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     min-height: 48px;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--ink);
     font: inherit;
-    font-size: 1rem;
+    font-size: max(16px, 1rem);
+    outline-offset: 0;
   }
-
+  input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  button {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    padding: 0 4px;
+    background: transparent;
+    color: var(--secondary);
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
+  }
+  [data-command-close] {
+    display: grid;
+    place-items: center;
+    color: var(--ink);
+  }
+  button:is(:hover, :active) {
+    background: var(--accent-soft);
+  }
+  .command-notice {
+    justify-content: space-between;
+  }
   .command-status,
   .command-footer {
-    margin: 0 0 8px;
     color: var(--muted);
-    font-size: 0.76rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
   }
-
+  .command-status {
+    margin: 8px 6px 0;
+  }
+  .command-status:empty {
+    display: none;
+  }
   .command-results {
-    display: grid;
-    max-height: min(420px, 48dvh);
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
-
   .command-results :global(.command-item) {
     display: flex;
+    width: 100%;
     min-height: 48px;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     border: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 10px 8px;
+    padding: 10px 10px 10px 12px;
     background: transparent;
+    border-inline-start: 2px solid transparent;
     color: inherit;
     font: inherit;
+    line-height: 1.5;
     text-align: left;
     text-decoration: none;
     cursor: pointer;
   }
-
   .command-results :global(.command-item[data-selected]),
-  .command-results :global(.command-item:hover) {
+  .command-results :global(.command-item:active) {
     background: var(--accent-soft);
+    border-inline-start-color: var(--accent);
   }
-
+  .command-results :global(.command-item)::after {
+    content: '';
+    visibility: hidden;
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--accent);
+    border-top: 1.5px solid var(--accent);
+    transform: rotate(45deg);
+  }
+  .command-results :global(.command-item[data-selected])::after {
+    visibility: visible;
+  }
   .command-results :global(.command-copy) {
     display: grid;
-    gap: 4px;
+    gap: 2px;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-
   .command-results :global(.command-description) {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.45;
+    font-size: 0.82rem;
+    line-height: 1.5;
   }
-
   .command-results :global(.command-group-title) {
-    margin: 12px 8px 4px;
+    margin: 12px 6px 4px;
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.82rem;
     font-weight: 550;
   }
-
   .command-footer {
-    margin: 12px 0 0;
+    gap: 20px;
+    margin: 8px 0 0;
+    padding: 10px 6px 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.78rem;
     font-family: var(--font-mono);
   }
-
-  @media (max-width: 480px) {
+  @media (max-width: 620px), (max-height: 540px) {
     dialog {
-      width: 100%;
-      max-width: 100%;
-      max-height: 82dvh;
-      margin: auto 0 0;
-      border-radius: 6px 6px 0 0;
-      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      --panel-inset: max(8px, env(safe-area-inset-top, 0px));
+      width: min(600px, 100% - 16px);
+      max-height: calc(var(--panel-height) - var(--panel-inset) - 8px - env(safe-area-inset-bottom, 0px));
+      padding: 4px 10px 8px;
+    }
+    .command-bar {
+      padding-bottom: 0;
+      gap: 4px;
+    }
+    .command-results :global(.command-item) {
+      padding: 9px 8px;
     }
   }
-
+  @media (hover: none) and (pointer: coarse), (max-height: 540px) {
+    .command-footer {
+      display: none;
+    }
+  }
+  dialog[data-compact] {
+    --panel-inset: 4px;
+    padding-block: 2px 4px;
+  }
+  dialog[data-compact] .command-footer {
+    display: none;
+  }
+  dialog[data-compact] .command-results :global(.command-description) {
+    -webkit-line-clamp: 1;
+  }
   @media print {
     dialog {
       display: none;
     }
   }
-
-  @media screen and (max-width: 900px) {
-    dialog[open] {
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-
-    .command-heading,
-    .command-input,
-    .command-status {
-      flex-shrink: 0;
-    }
-
-    .command-results {
-      min-height: 0;
-      overscroll-behavior: contain;
-    }
-
-    .command-heading button,
-    .command-input svg {
-      flex-shrink: 0;
-    }
-
-    input {
-      min-width: 0;
-      font-size: max(16px, 1rem);
-    }
-
-    /* Keyboard shortcuts are not useful on a touch-only screen. */
-    @media (hover: none) and (pointer: coarse) {
-      .command-footer {
-        display: none;
-      }
-    }
-  }
-
-  @media screen and (max-height: 500px) and (max-width: 900px) {
-    dialog {
-      max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      padding-block: 8px;
-    }
-
-    .command-input {
-      margin-block: 4px 6px;
-    }
-  }
-
 </style>

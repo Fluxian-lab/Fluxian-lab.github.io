@@ -17,6 +17,8 @@ const isHome = currentPath === homePath;
 const isActive = (href: string) => {
   const targetPath = normalizePath(href);
   if (targetPath === homePath) return isHome;
+  const section = currentPath.replace(/^\/en(?=\/)/, '');
+  if (targetPath.endsWith('/projects/') && /^\/(research|engineering|chemexam|engiflow)\//.test(section)) return true;
   return currentPath.startsWith(targetPath);
 };
 ---
@@ -28,14 +30,26 @@ const isActive = (href: string) => {
   <nav class="primary-nav" aria-label={copy.navLabel}>
     {
       copy.nav.map((item) => (
-        <a class="primary-link" href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+        <a
+          class="primary-link"
+          href={item.href}
+          aria-current={
+            isActive(item.href) ? (currentPath === normalizePath(item.href) ? 'page' : 'location') : undefined
+          }
+        >
           {item.label}
         </a>
       ))
     }
   </nav>
   <HeaderTools lang={isZh ? 'zh' : 'en'}>
-    <a class="language-link" href={copy.switchHref} data-lang={isZh ? 'en' : 'zh'}>{copy.switchLabel}</a>
+    <a
+      class="language-link"
+      href={copy.switchHref}
+      aria-label={isZh ? '切换至英文 · English' : 'Switch to Chinese · 中文'}
+      hreflang={isZh ? 'en' : 'zh'}
+      data-lang={isZh ? 'en' : 'zh'}>{copy.switchLabel}</a
+    >
   </HeaderTools>
 </header>
 
@@ -107,7 +121,7 @@ const isActive = (href: string) => {
 
   nav a:hover,
   nav a:focus-visible,
-  nav a[aria-current='page'],
+  nav a[aria-current],
   .language-link:hover,
   .language-link:focus-visible {
     color: var(--ink);
@@ -116,7 +130,7 @@ const isActive = (href: string) => {
 
   nav a:hover::after,
   nav a:focus-visible::after,
-  nav a[aria-current='page']::after {
+  nav a[aria-current]::after {
     transform: scaleX(1);
   }
 
@@ -207,5 +221,4 @@ const isActive = (href: string) => {
       padding-inline: 6px;
     }
   }
-
 </style>

@@ -91,7 +91,9 @@ const copy = isZh
     }
   </div>
   <Lightbox
-    items={items.map((item) => ({ src: item.image, alt: item.title }))}
+    items={groups.flatMap((group) => group.items.map((item) => ({ src: item.image, alt: item.title })))}
+    zoomLabel={isZh ? '放大' : 'Zoom'}
+    fitLabel={isZh ? '还原' : 'Fit'}
     label={copy.lightbox}
     closeLabel={copy.close}
     previousLabel={copy.previous}

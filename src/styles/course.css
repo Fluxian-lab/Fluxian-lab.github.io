@@ -79,8 +79,8 @@
 
 .course-rail {
   position: sticky;
-  top: 24px;
-  max-height: calc(100dvh - 48px);
+  top: calc(var(--fx-header-height, 80px) + 16px);
+  max-height: calc(100dvh - var(--fx-header-height, 80px) - 32px);
   overflow: auto;
   border-top: 1px solid var(--course-ink);
   padding-top: 16px;
