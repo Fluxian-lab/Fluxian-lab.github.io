@@ -1,5 +1,6 @@
 ---
 import { getStudyMaterials } from '../lib/studyMaterials';
+import { practiceCatalog } from '../lib/practiceCatalog';
 import StudyOfflinePanel from './StudyOfflinePanel.astro';
 import KnowledgeTopicLinks from './KnowledgeTopicLinks.astro';
 import { coursePaths } from '../data/courseCatalog';
@@ -68,6 +69,28 @@ const copy = isZh
     </div>
   </header>
 
+  <nav class="practice-links" aria-label={isZh ? '随讲随练' : 'Guided practice in Chinese'}>
+    <strong>{isZh ? '随讲随练' : 'Practice (中文)'}</strong>
+    {
+      practiceCatalog.map(({ course, href }) => (
+        <a
+          href={href}
+          data-astro-reload
+          data-course-link={course.slug}
+          data-topic={course.subject}
+          data-terms={[
+            course.subject,
+            course.title,
+            '随讲随练 复测 考前',
+            ...course.chapters.flatMap((c) => [c.title, ...c.questions.map((q) => q.skill)]),
+          ].join(' ')}
+        >
+          {course.subject} · {course.title} <span aria-hidden="true">↗</span>
+        </a>
+      ))
+    }
+  </nav>
+
   <div class="study-search" data-study-controls hidden>
     <label class="search-field">
       <span>{copy.search}</span>
@@ -113,7 +136,9 @@ const copy = isZh
             <span>{isZh ? '子目录' : 'Subfolder'}</span>
             <select data-study-folder>
               <option value="*">{isZh ? '全部子目录' : 'All subfolders'}</option>
-              {folders.map((folder) => <option value={folder}>{folder}</option>)}
+              {folders.map((folder) => (
+                <option value={folder}>{folder}</option>
+              ))}
             </select>
           </label>
         )
@@ -169,10 +194,19 @@ const copy = isZh
                           item.title
                         )}
                       </h3>
-                      <span class="file-spec">{item.format} · {item.size}</span>
+                      <span class="file-spec">
+                        {item.format} · {item.size}
+                      </span>
                     </div>
                   </div>
                   <div class="study-actions">
+                    {practiceCatalog
+                      .filter(({ original }) => original?.id === item.id)
+                      .map(({ href, course }) => (
+                        <a href={href} data-astro-reload>
+                          {course.title} · {isZh ? '随练' : 'Practice'}
+                        </a>
+                      ))}
                     <a
                       href={item.href}
                       download
@@ -207,6 +241,44 @@ const copy = isZh
 </script>
 
 <style>
+  :global(body:has(.study-library) .gravity-background) {
+    --gravity-profile-strength: 0.28;
+  }
+  .practice-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 28px;
+    padding: 10px 0;
+    margin: 4px 0 22px;
+    border-block: 1px solid var(--line);
+  }
+  .practice-links strong {
+    font-size: var(--text-small);
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .practice-links a:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--ember-strong);
+    font-weight: 600;
+  }
+  .practice-links a:hover {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  @media (max-width: 700px) {
+    .practice-links {
+      display: grid;
+      padding: 14px 0 8px;
+    }
+    .practice-links a {
+      justify-content: space-between;
+    }
+  }
   .study-library {
     scroll-margin-top: 96px;
     padding: 24px 0 var(--space-section);
@@ -562,5 +634,4 @@ const copy = isZh
       grid-template-columns: minmax(0, 1fr);
     }
   }
-
 </style>

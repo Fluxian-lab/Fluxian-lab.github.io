@@ -1,0 +1,405 @@
+import { mountOnPage } from './pageLifecycle';
+import { plan, review, type Course, type Question, type RecordState } from './practiceEngine';
+import { decode, emptyAttempt, fresh, timeOptions, type Progress, type SessionMode } from './practiceState';
+import { button, drawTask, el, labels } from './practiceTask';
+
+const dateText = (ms: number) =>
+  new Date(ms).toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+const dateInput = (d: Date) =>
+  [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+const nextLabel = (record?: RecordState) =>
+  record ? (record.due <= Date.now() ? '已到复测时间' : '下次复测　' + dateText(record.due)) : '';
+
+mountOnPage((signal) => {
+  const root = document.querySelector<HTMLElement>('[data-practice]');
+  if (!root) return;
+  const course: Course = JSON.parse(root.dataset.practice!);
+  const questions = course.chapters.flatMap((ch) => ch.questions);
+  const bank = new Map(questions.map((q) => [q.id, q]));
+  const key = 'fluxian:practice:v1:' + course.slug;
+  const get = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const storage = get('[data-storage]');
+  const reading = get('.fx-reading');
+  const modes = get('.fx-modes');
+  const index = get<HTMLDetailsElement>('.fx-index');
+  const session = get('.fx-session');
+  const resume = get<HTMLButtonElement>('[data-continue]');
+  const showWarning = (msg: string) => {
+    storage.textContent = msg;
+    storage.hidden = false;
+  };
+  let data: Progress = fresh(course.slug);
+  let previous: string | null = null;
+  let blocked = false;
+  try {
+    previous = localStorage.getItem(key);
+    if (previous) data = decode(previous, course.slug, bank);
+  } catch {
+    blocked = true;
+    showWarning('浏览器存储不可用，或原进度与本版不兼容。本次仅临时保存，可导出备份。');
+  }
+  function save(force = false) {
+    if (blocked && !force) return;
+    try {
+      if (!force && previous !== localStorage.getItem(key)) {
+        blocked = true;
+        showWarning('另一个页面更新了进度。当前页面已暂停写入，可先导出再刷新。');
+        return;
+      }
+      const raw = JSON.stringify(data);
+      localStorage.setItem(key, raw);
+      previous = raw;
+      blocked = false;
+      storage.hidden = true;
+    } catch {
+      showWarning('浏览器未能保存进度，离开前请导出备份。');
+    }
+  }
+  let mode: 'read' | SessionMode = 'read';
+  let planning = false;
+  const stats = () => {
+    const records = Object.values(data.records);
+    const due = records.filter((r) => r.due <= Date.now()).length;
+    const next = records.map((r) => r.due).sort((a, b) => a - b)[0];
+    const weak = records.filter((r) => r.last === 'miss' || r.last === 'reveal').length;
+    get('[data-count]').textContent = due ? ' · ' + due : '';
+    const tried = records.filter((r) => r.last !== 'reveal').length;
+    get('[data-progress]').textContent = tried ? '已作答 ' + tried + ' / ' + questions.length : '';
+    get('[data-next]').textContent =
+      (weak ? weak + ' 项待巩固。' : '') + (due ? due + ' 项可复测' : next ? '下次复测 ' + dateText(next) : '');
+    for (const note of reading.querySelectorAll<HTMLElement>('[data-scheduled]')) {
+      const qid = note.closest<HTMLElement>('[data-q]')?.dataset.q;
+      if (qid) note.textContent = nextLabel(data.records[qid]);
+    }
+    const s = data.session;
+    const last = bank.get(data.last);
+    resume.hidden = !last && !s;
+    resume.textContent = s
+      ? '继续' + (s.mode === 'due' ? '复测' : '考前练习') + ' →'
+      : last
+        ? '回到上次的「' + last.skill + '」'
+        : '';
+    for (const mark of root!.querySelectorAll<HTMLElement>('[data-mark]')) {
+      const a = data.attempts[mark.dataset.mark!];
+      mark.textContent = a?.outcome ? labels[a.outcome] : a?.value || a?.selected.length || a?.checking ? '有草稿' : '';
+    }
+  };
+  const jump = (target: HTMLElement) => {
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  };
+  const jumpQuestion = (q: Question, notes = false) => {
+    switchMode('read', false);
+    const box = get('[data-q="' + q.id + '"]');
+    const details = box.closest('details');
+    if (details) details.open = true;
+    const chapter = box.closest<HTMLElement>('.fx-part')!;
+    const content = chapter.querySelector<HTMLElement>('.fx-notes')!;
+    if (notes && content.hidden) {
+      content.hidden = false;
+      chapter.querySelectorAll<HTMLElement>('[data-q]').forEach(drawInPlace);
+    }
+    jump(notes ? chapter : box);
+  };
+
+  function drawInPlace(box: HTMLElement) {
+    const q = bank.get(box.dataset.q!)!;
+    const a = (data.attempts[q.id] ??= emptyAttempt());
+    const part = box.closest<HTMLElement>('.fx-part')!;
+    const notes = part.querySelector<HTMLElement>('.fx-notes')!;
+    box.hidden = false;
+    drawTask(box, q, a, {
+      save() {
+        data.last = q.id;
+        save();
+        stats();
+      },
+      finish(outcome) {
+        data.last = q.id;
+        data.records[q.id] = review(data.records[q.id], outcome, Date.now());
+        save();
+        stats();
+      },
+      nextTime: () => nextLabel(data.records[q.id]),
+      actionName: '重做',
+      action() {
+        data.attempts[q.id] = emptyAttempt();
+        data.last = q.id;
+        save();
+        stats();
+        drawInPlace(box);
+        jump(box);
+      },
+      fold:
+        part.querySelector('[data-q]') === box
+          ? () => {
+              notes.hidden = !notes.hidden;
+              if (notes.hidden) jump(part);
+            }
+          : undefined,
+      notesHidden: () => Boolean(notes.hidden),
+      revisit: () => jumpQuestion(q, true),
+      correction: () => {
+        const r = data.records[q.id];
+        return Boolean(r && r.last !== 'correct' && Date.now() < r.due);
+      },
+    });
+  }
+
+  function showPlan(targetMode: SessionMode) {
+    planning = true;
+    const due = targetMode === 'due';
+    const title = el('h2', due ? '到期复测' : '考前练习');
+    const copy = el(
+      'p',
+      due ? '只练到期的考点，换一道题独立作答。' : '按考点重要性、错题和考试日期选题。刚练过的考点先间隔 10 分钟。',
+      'fx-muted',
+    );
+    const time = el('div', '', 'fx-row fx-time');
+    time.append(el('span', '可用时间'));
+    const summary = el('p', '', 'fx-summary');
+    const list = el('div', '', 'fx-list');
+    const controls = el('div', '', 'fx-row');
+    const date = el('input');
+    date.type = 'date';
+    date.min = dateInput(new Date());
+    date.max = '9999-12-31';
+    date.value = data.exam >= date.min ? data.exam : '';
+    const dateLabel = el('label', '考试日期（可选）', 'fx-row');
+    dateLabel.append(date);
+    const old = data.session;
+    session.replaceChildren(title, copy, time);
+    if (!due) session.append(dateLabel);
+    session.append(summary, controls, list);
+    function renderPlan() {
+      const now = Date.now();
+      const exam = !due && date.value && date.validity.valid ? new Date(date.value + 'T23:59:59').getTime() : undefined;
+      const batch = plan(questions, data.records, { now, minutes: data.minutes, exam, mode: targetMode });
+      const total = batch.reduce((n, q) => n + q.minutes, 0);
+      const earliest = Math.min(...Object.values(data.records).map((r) => r.due));
+      summary.textContent = batch.length
+        ? batch.length + ' 题，预计 ' + total + ' 分钟' + (total > data.minutes ? '（最短一题）' : '')
+        : due
+          ? '暂无到期题。' +
+            (Number.isFinite(earliest)
+              ? '下次复测在 ' + dateText(earliest) + '。'
+              : '在讲义里完成一道题后，这里会安排复测。')
+          : '刚练过这些考点，休息一下再来。';
+      time
+        .querySelectorAll('button')
+        .forEach((b, i) => b.setAttribute('aria-pressed', String(timeOptions[i] === data.minutes)));
+      controls.replaceChildren();
+      list.replaceChildren();
+      if (batch.length) {
+        const start = button(
+          '开始练习',
+          () => {
+            if (old && !confirm('改做这组题会结束未完成的练习，已核对的记录会保留。继续吗？')) return;
+            data.session = {
+              mode: targetMode,
+              ids: batch.map((q) => q.id),
+              index: 0,
+              answers: batch.map(() => emptyAttempt()),
+            };
+            save();
+            stats();
+            showRound();
+          },
+          'fx-primary',
+        );
+        start.dataset.start = '';
+        controls.append(start);
+      } else if (due) controls.append(button('去考前练习', () => switchMode('exam'), 'fx-primary'));
+      controls.append(button('回到讲义', () => switchMode('read')));
+      if (old) controls.append(button('继续上次练习', () => switchMode(old.mode)));
+      batch.forEach((q) => {
+        const r = data.records[q.id];
+        const row = el('p');
+        const reason =
+          r?.last === 'miss'
+            ? data.attempts[q.id]?.error || '上次答错'
+            : r?.last === 'reveal'
+              ? '看过答案'
+              : r?.last === 'assisted'
+                ? '用过提示或没把握'
+                : r && r.due <= now
+                  ? '已到期'
+                  : q.priority === 3
+                    ? '重点'
+                    : r
+                      ? '再练'
+                      : '未练';
+        row.append(el('span', q.skill), el('span', reason + ' · ' + q.minutes + ' 分钟', 'fx-small'));
+        list.append(row);
+      });
+    }
+    timeOptions.forEach((n) =>
+      time.append(
+        button(n + ' 分钟', () => {
+          data.minutes = n;
+          save();
+          renderPlan();
+        }),
+      ),
+    );
+    date.onchange = () => {
+      date.setCustomValidity('');
+      if (!date.validity.valid) {
+        date.reportValidity();
+        date.value = '';
+      }
+      data.exam = date.value;
+      save();
+      renderPlan();
+    };
+    renderPlan();
+  }
+  function showRound() {
+    const s = data.session;
+    if (!s || mode === 'read') return;
+    planning = false;
+    session.replaceChildren();
+    const remaining = s.ids.length - s.index;
+    if (remaining === 0) {
+      const missed = s.ids.filter((_, i) => s.answers[i]?.outcome !== 'correct');
+      const independent = s.ids.length - missed.length;
+      const copy = el(
+        'p',
+        '本轮 ' +
+          s.ids.length +
+          ' 题，独立答对 ' +
+          independent +
+          ' 题。' +
+          (missed.length ? '其余考点可回讲义核对。' : '过一段时间再测一次。'),
+      );
+      session.append(el('h2', '本轮完成'), copy);
+      s.ids.forEach((id, i) => {
+        const q = bank.get(id)!;
+        const a = s.answers[i]!;
+        const revisit = button(q.skill + ' ↗', () => jumpQuestion(q, true));
+        const line = el('div', '', 'fx-row fx-score');
+        line.append(
+          revisit,
+          el(
+            'span',
+            labels[a.outcome!] + (a.error ? ' · ' + a.error : '') + ' · ' + nextLabel(data.records[id]),
+            'fx-small',
+          ),
+        );
+        session.append(line);
+      });
+      delete data.session;
+      save();
+      stats();
+      session.append(button('回到讲义', () => switchMode('read'), 'fx-primary'));
+    } else {
+      const q = bank.get(s.ids[s.index]!)!;
+      const a = s.answers[s.index]!;
+      const box = el('div', '', 'fx-box');
+      box.dataset.variant = q.id;
+      const line = el('div', '', 'fx-row fx-type');
+      line.append(
+        el('h2', '第 ' + (s.index + 1) + ' / ' + s.ids.length + ' 题'),
+        button('暂停', () => switchMode('read')),
+      );
+      session.append(line, box);
+      drawTask(box, q.variant, a, {
+        save: () => save(),
+        finish(outcome) {
+          data.records[q.id] = review(data.records[q.id], outcome, Date.now());
+          save();
+          stats();
+        },
+        nextTime: () => nextLabel(data.records[q.id]),
+        actionName: remaining === 1 ? '完成本轮' : '下一题',
+        action() {
+          s.index++;
+          save();
+          showRound();
+        },
+        revisit: () => jumpQuestion(q, true),
+      });
+    }
+    jump(session);
+  }
+
+  function switchMode(next: typeof mode, scroll = true) {
+    mode = next;
+    planning = false;
+    stats();
+    reading.hidden = next !== 'read';
+    session.hidden = next === 'read';
+    for (const b of modes.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    if (next !== 'read') {
+      if (data.session?.mode === next) {
+        showRound();
+        return;
+      }
+      showPlan(next);
+    } else session.replaceChildren();
+    if (scroll) modes.scrollIntoView({ block: 'start' });
+  }
+
+  const message = get('[data-message]');
+  function loadState(next: Progress) {
+    data = next;
+    reading.querySelectorAll('.fx-extra').forEach((d) => d.removeAttribute('open'));
+    reading.querySelectorAll<HTMLElement>('.fx-notes').forEach((n) => (n.hidden = false));
+    reading.querySelectorAll<HTMLElement>('[data-q]').forEach(drawInPlace);
+    switchMode('read', false);
+  }
+  get('[data-backup]').onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const link = el('a');
+    link.href = url;
+    link.download = 'FXJ-' + course.slug + '-' + dateInput(new Date()) + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  };
+  const upload = get<HTMLInputElement>('input[type="file"]');
+  get('[data-restore]').onclick = () => upload.click();
+  upload.onchange = async () => {
+    const file = upload.files?.[0];
+    upload.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 1024 * 1024) throw Error('size');
+      const restored = decode(await file.text(), course.slug, bank);
+      if (signal.aborted || !confirm('用备份替换本讲的练习进度和草稿？')) return;
+      loadState(restored);
+      save(true);
+      message.textContent = '已导入本讲进度。';
+    } catch {
+      message.textContent = '无法导入。请选择本讲导出的 JSON 备份（不超过 1 MB）。';
+    }
+  };
+  get('[data-reset]').onclick = () => {
+    if (!confirm('清空本讲的本机记录和草稿？其他课程不受影响。')) return;
+    loadState(fresh(course.slug));
+    save(true);
+    message.textContent = '本讲进度已清空。';
+  };
+  loadState(data);
+  index.open = !matchMedia('(max-width: 800px)').matches;
+  root.querySelectorAll<HTMLElement>('.fx-extra,.fx-modes,.fx-data,.fx-end').forEach((n) => (n.hidden = false));
+  resume.onclick = () => {
+    if (data.session) switchMode(data.session.mode);
+    else if (data.last) jumpQuestion(bank.get(data.last)!);
+  };
+  modes.querySelectorAll('button').forEach((b) => (b.onclick = () => switchMode(b.dataset.mode as typeof mode)));
+  get('[data-quick]').onclick = () => switchMode('exam');
+  const refresh = () => {
+    stats();
+    if (planning && mode !== 'read' && !session.contains(document.activeElement)) showPlan(mode);
+  };
+  const timer = setInterval(refresh, 30_000);
+  signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+  window.addEventListener('focus', refresh, { signal });
+});

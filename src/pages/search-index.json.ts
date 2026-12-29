@@ -5,6 +5,7 @@ import { coursePaths } from '../data/courseCatalog';
 import { articles, articlePath } from '../lib/articles';
 import { riverbound, riverboundPath } from '../lib/riverbound';
 import projects from '../data/portfolio.json';
+import { practiceCatalog } from '../lib/practiceCatalog';
 import { getStudyMaterials } from '../lib/studyMaterials';
 import { knowledgeTopics, topicKeywords, topicPath } from '../lib/knowledgeTopics';
 
@@ -75,6 +76,13 @@ export const GET: APIRoute = async () => {
         kind: labels.resource,
         description: isZh ? '复习笔记 期末考试 下载' : 'Study notes exam revision downloads',
       },
+      ...practiceCatalog.map(({course,href}) => ({
+        lang,
+        title: [course.subject,course.title].join(' · '),
+        href,
+        kind: labels.resource,
+        description: [isZh ? '随讲随练 复测 考前' : 'Study practice in Chinese', ...course.chapters.map(c => c.title)].join(' '),
+      })),
       ...knowledgeTopics.map((topic) => ({
         lang,
         title: topic[lang],

@@ -1,0 +1,524 @@
+/* Keep the existing sky behind the lecture without obscuring fine text. */
+body:has(.fx-study) .gravity-background {
+  --gravity-profile-strength: 0.16;
+}
+.fx-study {
+  --study-tint: color-mix(in srgb, var(--accent) 7%, transparent);
+  --study-line: color-mix(in srgb, var(--ink) 20%, transparent);
+  width: min(100%, 1050px);
+  margin: 0 auto;
+  padding: 22px 0 var(--space-section);
+  color: var(--ink);
+  font: 1.07rem / 1.86 var(--font-serif);
+  overflow-wrap: anywhere;
+}
+.fx-study [hidden] {
+  display: none !important;
+}
+.fx-study :is(button, input, select, textarea) {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  margin: 0;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--study-line);
+  border-radius: 4px;
+  accent-color: var(--accent);
+}
+.fx-study button,
+.fx-study summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.fx-study button {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+}
+.fx-study summary {
+  padding: 10px 0;
+  min-height: 44px;
+}
+.fx-study :is(a, button, summary):hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.fx-study :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.fx-study :is([tabindex='-1']):focus {
+  outline: 0;
+}
+.fx-study .fx-primary {
+  background: var(--accent);
+  color: var(--primary-ink);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 8px 20px;
+  font-weight: 600;
+}
+.fx-study .fx-primary:hover {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  text-decoration: none;
+}
+.fx-study .fx-small {
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.fx-study p {
+  margin: 0.68em 0;
+}
+.fx-study p:empty {
+  display: none;
+}
+.fx-row,
+.fx-shelf,
+.fx-part > header,
+.fx-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.fx-head {
+  padding-bottom: 12px;
+}
+.fx-study .fx-shelf {
+  gap: 0 12px;
+}
+.fx-shelf a,
+.fx-part > header a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+.fx-shelf .fx-original {
+  margin-left: auto;
+}
+.fx-study h1 {
+  font-size: clamp(1.85rem, 3.48vw, 2.85rem);
+  line-height: 1.35;
+  margin: 6px 0 12px;
+  font-weight: 550;
+}
+.fx-head p,
+.fx-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  max-width: 49em;
+}
+.fx-modes {
+  gap: 0 clamp(1.3rem, 3vw, 2.3rem);
+  border-bottom: 1px solid var(--study-line);
+  scroll-margin-top: 16px;
+}
+.fx-modes button {
+  padding: 9px 0 12px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 1rem;
+}
+.fx-modes button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 650;
+  border-color: currentColor;
+}
+.fx-reading {
+  display: grid;
+  grid-template-columns: minmax(205px, 1fr) minmax(0, 720px);
+  gap: clamp(28px, 5vw, 70px);
+  align-items: start;
+}
+.fx-reading aside {
+  position: sticky;
+  top: 94px;
+  padding-top: 23px;
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+}
+.fx-reading aside summary {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.fx-index nav a {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  min-height: 44px;
+  border-bottom: 1px solid var(--study-line);
+  padding: 13px 0;
+}
+.fx-index a span,
+.fx-part h2 span {
+  color: var(--accent);
+  font-size: 0.84rem;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.fx-study .fx-part h2 span {
+  margin-right: 14px;
+  vertical-align: 0.12em;
+}
+.fx-study .fx-resume {
+  text-align: left;
+  margin-top: 12px;
+}
+.fx-index summary span,
+.fx-extra summary span {
+  float: right;
+}
+.fx-data {
+  margin-top: 10px;
+}
+.fx-part {
+  padding: 25px 0 34px;
+  scroll-margin-top: 14px;
+}
+.fx-part + .fx-part,
+.fx-end {
+  border-top: 1px solid var(--study-line);
+}
+.fx-part > header {
+  justify-content: space-between;
+  gap: 0 10px;
+}
+.fx-study h2 {
+  font-size: clamp(1.24rem, 2vw, 1.48rem);
+  line-height: 1.5;
+  font-weight: 600;
+}
+.fx-study .fx-mass {
+  width: min(100%, 430px);
+  margin: 20px auto;
+  text-align: center;
+  font-size: 0.94rem;
+  line-height: 1.7;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.fx-mass div {
+  display: grid;
+  grid-template-columns: var(--split);
+  gap: 3px;
+}
+.fx-mass span {
+  margin: 4px 0 0;
+  border-top: 7px solid var(--accent);
+  padding-top: 4px;
+}
+.fx-mass span + span {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--bg));
+}
+.fx-equation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 36px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  font-size: 1.23rem;
+  line-height: 1.5;
+  color: var(--accent);
+  font-style: italic;
+  font-family: Georgia, var(--font-serif);
+}
+.fx-box {
+  margin: 20px 0 0;
+  padding: 12px 22px 18px;
+  background: var(--study-tint);
+  border-left: 2px solid var(--accent);
+  scroll-margin-top: 20px;
+}
+.fx-study .fx-type {
+  justify-content: space-between;
+  color: var(--accent);
+  font-size: 0.88rem;
+}
+.fx-type button {
+  font-size: 0.88rem;
+}
+.fx-study .fx-prompt {
+  margin: 4px 0 12px;
+  line-height: 1.72;
+  font-weight: 550;
+}
+.fx-study .fx-extra {
+  margin: 8px 0 0;
+}
+.fx-extra .fx-box {
+  margin-top: 0;
+}
+.fx-entry {
+  gap: 6px 12px;
+}
+.fx-entry :is(input, textarea) {
+  flex: 1 1 120px;
+  font-size: 1rem;
+  resize: vertical;
+}
+.fx-entry:has(.fx-unit) input {
+  max-width: 240px;
+}
+.fx-unit {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.fx-study .fx-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 0;
+  cursor: pointer;
+  line-height: 1.66;
+  font-size: 1rem;
+}
+.fx-study .fx-choice input {
+  min-height: 0;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  transform: translateY(2px);
+}
+.fx-options .fx-choice + .fx-choice {
+  border-top: 1px solid var(--study-line);
+}
+.fx-study .fx-choice:has(:checked) {
+  color: var(--accent);
+}
+.fx-actions {
+  margin-top: 14px;
+  gap: 4px 18px;
+}
+.fx-study .fx-unsure {
+  margin-left: auto;
+  font-size: 0.9rem;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.fx-steps {
+  display: grid;
+}
+.fx-study .fx-step {
+  text-align: left;
+  border-top: 1px solid var(--study-line);
+  padding: 10px 4px;
+  color: var(--ink);
+}
+.fx-study .fx-step[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.fx-order {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.fx-study .fx-result,
+.fx-study .fx-rubric {
+  padding: 12px 0 0;
+  border-top: 1px solid var(--study-line);
+  line-height: 1.72;
+  font-size: 1rem;
+}
+.fx-result strong,
+.fx-hint,
+.fx-feedback,
+.fx-warning,
+[data-storage] {
+  color: var(--accent);
+}
+.fx-study .fx-hint {
+  font-size: 1rem;
+}
+.fx-reply {
+  white-space: pre-wrap;
+}
+.fx-result ul {
+  padding-left: 1.3em;
+}
+.fx-session {
+  max-width: 720px;
+  margin: 30px auto 0;
+  min-height: 50vh;
+  scroll-margin-top: 22px;
+}
+.fx-session label,
+.fx-time {
+  font-size: 0.94rem;
+  color: var(--muted);
+  gap: 6px 12px;
+}
+.fx-time {
+  margin: 18px 0;
+}
+.fx-time button {
+  border-radius: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--study-line);
+}
+.fx-time button[aria-pressed='true'] {
+  background: var(--study-tint);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.fx-study .fx-summary {
+  margin: 24px 0 12px;
+}
+.fx-list,
+.fx-end,
+.fx-session > .fx-primary {
+  margin-top: 24px;
+}
+.fx-end {
+  padding-top: 22px;
+  font-size: 1rem;
+}
+.fx-list p,
+.fx-score {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 0;
+  border-top: 1px solid var(--study-line);
+  padding: 10px 0;
+  font-size: 1rem;
+}
+.fx-score {
+  padding: 4px 0;
+}
+@media (max-width: 800px) {
+  .fx-study {
+    padding-top: 6px;
+    font-size: 1.02rem;
+    line-height: 1.82;
+  }
+  .fx-reading {
+    display: block;
+  }
+  .fx-reading aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    border-bottom: 1px solid var(--study-line);
+  }
+  .fx-reading aside :is(details[open], .fx-resume) {
+    width: 100%;
+    margin: 0;
+  }
+  .fx-study .fx-index summary span {
+    float: none;
+    padding-left: 8px;
+    font-size: 0.8rem;
+  }
+  .fx-study [data-next] {
+    display: none;
+  }
+  .fx-study .fx-shelf {
+    gap: 0 6px;
+    font-size: 0.84rem;
+  }
+  .fx-head {
+    padding-bottom: 4px;
+  }
+  .fx-head p {
+    font-size: 0.96rem;
+    line-height: 1.7;
+  }
+  .fx-modes {
+    justify-content: space-between;
+    gap: 0 4px;
+  }
+  .fx-modes button {
+    font-size: 0.94rem;
+  }
+  .fx-part {
+    padding: 20px 0 24px;
+  }
+  .fx-part > header a {
+    min-height: 36px;
+  }
+  .fx-part > header h2 {
+    margin: 0;
+  }
+  .fx-study .fx-mass {
+    margin: 14px 0;
+  }
+  .fx-equation {
+    font-size: 1.08rem;
+    gap: 4px 16px;
+  }
+  .fx-box {
+    padding: 8px 14px 14px;
+    margin: 16px 0 0;
+  }
+  .fx-actions {
+    gap: 2px 14px;
+  }
+  .fx-actions .fx-primary {
+    padding: 6px 16px;
+  }
+  .fx-actions .fx-unsure {
+    margin-left: 0;
+  }
+  .fx-session input[type='date'] {
+    font-size: 1rem;
+  }
+  .fx-time {
+    gap: 6px;
+  }
+  .fx-time > span {
+    width: 100%;
+  }
+  .fx-time button {
+    flex: 1 0 auto;
+    font-size: 0.9rem;
+    padding: 6px 7px;
+  }
+}
+@media (max-width: 360px) {
+  .fx-study .fx-shelf {
+    font-size: 0.79rem;
+  }
+  .fx-modes button {
+    font-size: 0.88rem;
+  }
+  .fx-actions {
+    gap: 2px 10px;
+  }
+}
+@media print {
+  .fx-study :is(aside, .fx-modes, .fx-actions, .fx-type button, .fx-end) {
+    display: none;
+  }
+  .fx-reading {
+    display: block;
+  }
+  .fx-box {
+    break-inside: avoid;
+  }
+}

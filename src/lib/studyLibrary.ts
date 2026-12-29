@@ -43,6 +43,13 @@ mountOnPage((signal) => {
       };
       const update = (sync = true) => {
         const terms = normalize(query.value).split(/\s+/).filter(Boolean);
+        const courses = library.querySelectorAll<HTMLElement>('[data-course-link]');
+        for (const course of courses) {
+          course.hidden = (subject.value !== '*' && course.dataset.topic !== subject.value) || !terms.every((term) => normalize(course.dataset.terms ?? '').includes(term));
+        }
+        const matchedCourse = Array.from(courses).some((course) => !course.hidden);
+        const strip = library.querySelector<HTMLElement>('.practice-links');
+        if (strip) strip.hidden = !matchedCourse;
         let matches = 0;
         for (const row of rows) {
           const text = normalize(row.dataset.keywords || '');
@@ -55,7 +62,10 @@ mountOnPage((signal) => {
           if (visible) matches++;
         }
         count.textContent = zh ? `显示 ${matches} / ${rows.length} 份资料` : `Showing ${matches} of ${rows.length} files`;
-        if (empty) empty.hidden = matches > 0;
+        if (terms.length && matchedCourse && !matches) {
+          count.textContent = zh ? '匹配的随讲随练见上方' : 'Matching practice is listed above';
+        }
+        if (empty) empty.hidden = matches > 0 || (terms.length > 0 && matchedCourse);
         for (const button of buttons) {
           button.setAttribute('aria-pressed', String(button.dataset.subject === subject.value));
         }

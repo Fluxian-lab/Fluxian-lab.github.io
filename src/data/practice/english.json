@@ -1,0 +1,270 @@
+{
+  "slug": "english",
+  "subject": "科技英语",
+  "title": "从术语到科技句子",
+  "description": "从一块硬盘读到一间机房。练习写全术语、辨认单位、补出动词，再用两句英文给同学解释一个概念。",
+  "chapters": [
+    {
+      "id": "head",
+      "title": "读写磁头，哪个词是中心",
+      "paragraphs": [
+        "机械硬盘里，磁头可以从盘面读取数据，也可以向盘面写入数据。英文把两种功能并排放在部件名称前面，写成 read/write head。",
+        "读这个词组时先看最后一个词。head 告诉你它是一个部件，read/write 告诉你它能做什么。要说多个磁头，只给 head 加复数词尾。"
+      ],
+      "formula": "A read/write head moves over the disk.",
+      "questions": [
+        {
+          "id": "write-head",
+          "skill": "拼写完整术语",
+          "priority": 3,
+          "minutes": 1,
+          "type": "input",
+          "prompt": "用英文写出计算机术语「读写磁头」的单数形式。",
+          "answer": [
+            "read/write head",
+            "read / write head",
+            "read/ write head",
+            "read /write head",
+            "read-write head",
+            "read write head",
+            "read and write head",
+            "read-and-write head"
+          ],
+          "hint": "先写两种功能，再写那个能执行这两种功能的部件。",
+          "mistakes": [
+            { "value": "read", "feedback": "只写了读这个动作。再补上另一个动作和部件名称。" },
+            { "value": "read/write", "feedback": "两种功能都有了，还差一个中心名词。" },
+            { "value": "read/write heads", "feedback": "题目要单数，检查词尾。" }
+          ],
+          "explanation": "常见写法是 read/write head。斜杠连接 read 和 write，最后的 head 表示磁头。",
+          "variant": {
+            "type": "input",
+            "prompt": "把「读写磁头」译成英文，补全句子。The technician replaced two _____.",
+            "answer": [
+              "read/write heads",
+              "read / write heads",
+              "read/ write heads",
+              "read /write heads",
+              "read-write heads",
+              "read write heads",
+              "read and write heads",
+              "read-and-write heads"
+            ],
+            "hint": "先找与 two 对应的可数名词。",
+            "mistakes": [
+              { "value": "read/write head", "feedback": "术语完整。two 要求把中心名词改为复数。" },
+              { "value": "heads", "feedback": "表示部件的词有了，还缺少两种功能。" }
+            ],
+            "explanation": "The technician replaced two read/write heads. 数量落在 heads 上，前面的功能修饰语保持原形。"
+          }
+        },
+        {
+          "id": "noun-core",
+          "skill": "定位中心名词",
+          "priority": 2,
+          "minutes": 1,
+          "type": "choice",
+          "prompt": "说明书里写着 a hard disk drive。它指的是硬盘驱动器。哪一个词决定整个词组怎样变复数？",
+          "options": ["hard", "disk", "drive"],
+          "answer": [2],
+          "hint": "试着说「两台硬盘驱动器」。你在数什么？",
+          "explanation": "中心名词是 drive。两台硬盘驱动器写成 two hard disk drives。",
+          "variant": {
+            "type": "input",
+            "prompt": "把名词短语 network adapter（网络适配器）改成复数，写出完整词组。",
+            "answer": ["network adapters", "network adaptors"],
+            "hint": "这里在数适配器，network 说明用途。",
+            "mistakes": [{ "value": "networks adapter", "feedback": "你给修饰语加了复数。再找一找被计数的部件。" }],
+            "explanation": "network adapters。adapter 是中心名词，network 用来修饰它。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "units",
+      "title": "一个字母之差，容量差八倍",
+      "paragraphs": [
+        "硬盘标签上的 TB 表示 terabyte，末尾的大写 B 表示 byte（字节）。若写成 Tb，末尾的小写 b 表示 bit（比特）。同一个十进制前缀 T 下，1 字节等于 8 比特。",
+        "例如一份 3 TB 的备份包含 24 Tb 的数据。读到传输速率时还要看有没有 /s，它表示每秒传输的数据量。"
+      ],
+      "formula": "1 TB = 8 Tb     1 GB/s = 8 Gb/s",
+      "questions": [
+        {
+          "id": "byte-symbol",
+          "skill": "区分比特和字节",
+          "priority": 3,
+          "minutes": 1,
+          "type": "input",
+          "prompt": "把 terabyte 写成两个字母的单位符号，注意大小写。",
+          "answer": ["TB"],
+          "caseSensitive": true,
+          "hint": "表示字节的字母应当大写。",
+          "mistakes": [
+            { "value": "Tb", "feedback": "小写 b 表示 bit。看看题目最后四个字母。" },
+            { "value": "tb", "feedback": "十进制前缀 tera 和单位 byte 都要用大写字母。" },
+            { "value": "tB", "feedback": "字节写对了，检查十进制前缀 tera 的大小写。" }
+          ],
+          "explanation": "terabyte 写作 TB，末尾大写 B 代表 byte。",
+          "variant": {
+            "type": "input",
+            "prompt": "某设备共传输了 6 terabits 的数据。把 terabit 写成两个字母的单位符号，注意大小写。",
+            "answer": ["Tb"],
+            "caseSensitive": true,
+            "hint": "这次计数的基本单位是 bit。",
+            "mistakes": [
+              { "value": "TB", "feedback": "大写 B 表示 byte，这里数的是比特。" },
+              { "value": "tb", "feedback": "末尾的小写 b 正确，检查前缀 tera。" }
+            ],
+            "explanation": "terabit 写作 Tb。题目给出的是数据总量，所以不加 /s。"
+          }
+        },
+        {
+          "id": "transfer-time",
+          "skill": "换算传输时间",
+          "priority": 2,
+          "minutes": 2,
+          "type": "number",
+          "prompt": "A 2 GB file is sent at 100 Mb/s. 按十进制单位计算，1 GB = 1 000 MB。假设速率恒定且无额外开销，需要多少秒？",
+          "unit": "s",
+          "answer": 160,
+          "tolerance": 0.001,
+          "hint": "先把文件大小换成 Mb，让分子和速率里的数据单位相同。",
+          "mistakes": [{ "value": "20", "feedback": "你把 MB 直接除以了 Mb/s。先把字节换成比特。" }],
+          "explanation": "2 GB = 2 000 MB = 16 000 Mb。传输用时 16 000 ÷ 100 = 160 s。",
+          "variant": {
+            "type": "number",
+            "prompt": "A backup takes 40 seconds at 200 Mb/s. 假设速率恒定且无额外开销，备份大小是多少 MB？",
+            "unit": "MB",
+            "answer": 1000,
+            "tolerance": 0.001,
+            "hint": "先求传输了多少兆比特，再换成兆字节。",
+            "mistakes": [{ "value": "8000", "feedback": "总比特量已求出，答案还要换成 MB。" }],
+            "explanation": "传输总量为 40 × 200 = 8 000 Mb。每 8 个比特组成 1 字节，故为 1 000 MB。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "voice",
+      "title": "谁在检索，谁被检索",
+      "paragraphs": [
+        "A search engine retrieves records. 搜索引擎执行检索，records 是被取回的记录。一般现在时里，单数主语 a search engine 搭配 retrieves。",
+        "若想先说记录，把 records 放在句首。这个主语承受动作，谓语要用 be 加过去分词。be 的形式看新主语的单复数，过去分词 retrieved 保持不变。"
+      ],
+      "formula": "The records are retrieved by a search engine.",
+      "questions": [
+        {
+          "id": "retrieve",
+          "skill": "完形填空动词变形",
+          "priority": 3,
+          "minutes": 1,
+          "type": "input",
+          "prompt": "用 retrieve 的恰当形式填一个词。The missing file was _____ from a backup.",
+          "answer": ["retrieved"],
+          "hint": "文件执行了检索动作，还是被找回了？",
+          "mistakes": [
+            { "value": "retrieve", "feedback": "原形的意思合适。前面有 was，文件又是动作的承受者，检查词尾。" },
+            { "value": "was retrieved", "feedback": "句中已经有 was，空格只需填一个词。" }
+          ],
+          "explanation": "The missing file was retrieved from a backup. 文件被找回，was 后用过去分词 retrieved。",
+          "variant": {
+            "type": "input",
+            "prompt": "用 retrieve 的一般现在时填一个词。Each server _____ data from its local cache.",
+            "answer": ["retrieves"],
+            "hint": "Each server 指每一台服务器。找出主动执行动作的主语。",
+            "mistakes": [
+              { "value": "retrieve", "feedback": "Each server 是第三人称单数，检查动词词尾。" },
+              { "value": "retrieved", "feedback": "这里描述服务器日常执行的动作，题目要求一般现在时。" }
+            ],
+            "explanation": "Each server retrieves data from its local cache. 每台服务器主动取回数据，一般现在时用第三人称单数形式 retrieves。"
+          }
+        },
+        {
+          "id": "passive",
+          "skill": "改写被动句",
+          "priority": 2,
+          "minutes": 1,
+          "type": "sequence",
+          "prompt": "将 A crawler indexes the pages. 改为以 The pages 开头的被动句，保留原时态和动作执行者。",
+          "options": ["indexed", "by a crawler.", "The pages", "are"],
+          "answer": [2, 3, 0, 1],
+          "hint": "先让 be 与 pages 一致，再接过去分词，最后交代执行者。",
+          "explanation": "The pages are indexed by a crawler. pages 是复数，所以用 are。index 的过去分词为 indexed。",
+          "variant": {
+            "type": "sequence",
+            "prompt": "将 Two programs check the file. 改为以 The file 开头的被动句，保留原时态和动作执行者。",
+            "options": ["by two programs.", "checked", "is", "The file"],
+            "answer": [3, 2, 1, 0],
+            "hint": "决定 be 形式的是新主语 the file。",
+            "explanation": "The file is checked by two programs. 现在的主语是单数 file，by 后面的 programs 不影响谓语。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lan",
+      "title": "怎样用英语解释局域网",
+      "paragraphs": [
+        "想象一间机房，电脑和打印机接在同一个局域网上。LAN 的全称是 local area network。network 说明类别，local area 限定覆盖范围。",
+        "写名词解释时，第一句可以展开缩写，第二句再说明它连接什么、范围多大。给出办公室或教学楼这样的地点，读者就能想象网络的边界。"
+      ],
+      "formula": "A LAN connects devices within a limited area, such as an office.",
+      "questions": [
+        {
+          "id": "lan-definition",
+          "skill": "英文名词解释",
+          "priority": 3,
+          "minutes": 2,
+          "type": "recall",
+          "prompt": "用两句英文向同学解释 LAN。写出全称，并举一个能体现覆盖范围的例子。",
+          "points": [
+            "准确写出 local area network。",
+            "说明局域网可以连接多台设备。",
+            "用办公室、机房等具体场景体现有限的地理范围。"
+          ],
+          "hint": "试着先用 LAN stands for …，再从身边找两台能联网的设备。",
+          "explanation": "LAN stands for local area network. It connects devices in a limited area, such as the computers and printers in one office.",
+          "variant": {
+            "type": "recall",
+            "prompt": "同学只写了 “A LAN is a network.” 用英文替他补成完整定义，包含全称，并用学校里的一个具体场景举例。",
+            "points": [
+              "将 LAN 展开为 local area network。",
+              "说明它连接的是设备，举出具体设备。",
+              "把例子限定在校园内的一小片区域，如一间机房。"
+            ],
+            "hint": "把哪些设备、在哪个地点连接起来说清楚。",
+            "explanation": "A local area network (LAN) connects devices within a limited area. For example, a LAN can link the computers in a school lab."
+          }
+        },
+        {
+          "id": "lan-scope",
+          "skill": "识别定义边界",
+          "priority": 2,
+          "minutes": 1,
+          "type": "multi",
+          "prompt": "哪些英文描述可以直接用作局域网的例子？",
+          "options": [
+            "It links the computers in a single lab.",
+            "It connects offices across three continents.",
+            "It links a printer and two laptops in one office."
+          ],
+          "answer": [0, 2],
+          "hint": "抓住地点词，判断设备是否集中在同一个小范围内。",
+          "explanation": "a single lab 和 one office 都给出了局部范围。跨洲连接可以把多个局域网连起来，但整体已超出单个局域网的范围。",
+          "variant": {
+            "type": "choice",
+            "prompt": "哪一句最清楚地解释了 local area network 里的 local area？",
+            "options": [
+              "It uses a password.",
+              "It covers a limited space, such as one building.",
+              "It transfers files quickly."
+            ],
+            "answer": [1],
+            "hint": "这里需要说明地理范围。",
+            "explanation": "one building 给出了覆盖范围。密码和传输速度都不能用来界定 local area。"
+          }
+        }
+      ]
+    }
+  ]
+}

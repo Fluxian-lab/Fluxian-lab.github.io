@@ -1,0 +1,145 @@
+---
+import SiliconEmbersLayout from '../../../layouts/SiliconEmbersLayout.astro';
+import { practiceCatalog } from '../../../lib/practiceCatalog';
+import '../../../styles/practice.css';
+
+export function getStaticPaths() {
+  return practiceCatalog.map((item) => ({ params: { slug: item.course.slug }, props: item }));
+}
+type Props = (typeof practiceCatalog)[number];
+const { course, href, original } = Astro.props;
+const num = (index: number) => String(index + 1).padStart(2, '0');
+---
+
+<SiliconEmbersLayout
+  lang="zh"
+  title={course.title + ' · ' + course.subject + ' | FLUXIAN-LAB'}
+  description={course.description}
+  canonicalPath={href}
+>
+  <article class="fx-study" data-practice={JSON.stringify(course)}>
+    <header class="fx-head">
+      <div class="fx-shelf fx-small">
+        <a href="/resources/">复习资料库</a><span aria-hidden="true">/</span>{course.subject}
+        {
+          original && (
+            <a class="fx-original" href={original.href} target="_blank" rel="noopener noreferrer">
+              原版手册 PDF ↗
+            </a>
+          )
+        }
+      </div>
+      <h1>{course.title}</h1>
+      <p>{course.description}</p>
+    </header>
+    <nav class="fx-modes" aria-label="复习方式" hidden>
+      <button type="button" data-mode="read" aria-pressed="true">随讲随练</button>
+      <button type="button" data-mode="due" aria-pressed="false">到期复测<span data-count></span></button>
+      <button type="button" data-mode="exam" aria-pressed="false">考前练习</button>
+    </nav>
+    <p role="alert" class="fx-small" data-storage hidden></p>
+    <noscript><p>当前可阅读讲义。启用 JavaScript 后可在每节下方作答。</p></noscript>
+    <div class="fx-reading">
+      <aside>
+        <details class="fx-index" open>
+          <summary>本讲目录 <span class="fx-small" data-progress></span></summary>
+          <nav aria-label="本讲目录">
+            {
+              course.chapters.map((chapter, i) => (
+                <a href={'#unit-' + chapter.id}>
+                  <span>{num(i)}</span>
+                  {chapter.title}
+                </a>
+              ))
+            }
+          </nav>
+        </details>
+        <button type="button" class="fx-resume" data-continue hidden></button>
+        <p class="fx-small" data-next></p>
+        <details class="fx-data" hidden>
+          <summary>本机进度</summary>
+          <p class="fx-small">作答和草稿只保存在当前浏览器。备份包含本讲的练习记录和草稿。</p>
+          <div class="fx-row">
+            <button type="button" data-backup>导出</button>
+            <button type="button" data-restore>导入</button>
+            <input type="file" aria-label="选择备份" accept=".json,application/json" hidden />
+            <button type="button" data-reset>清空</button>
+          </div>
+          <p role="status" class="fx-small" data-message></p>
+        </details>
+      </aside>
+      <div>
+        {
+          course.chapters.map((chapter, i) => (
+            <section class="fx-part" id={'unit-' + chapter.id} data-part={chapter.id}>
+              <header>
+                <h2>
+                  <span>{num(i)}</span>
+                  {chapter.title}
+                </h2>
+                {original && chapter.page && (
+                  <a
+                    href={original.href + '#page=' + chapter.page}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                    class="fx-small"
+                  >
+                    原讲义 p.{chapter.page} ↗
+                  </a>
+                )}
+              </header>
+              <div class="fx-notes">
+                {chapter.paragraphs.map((paragraph, k) => (
+                  <>
+                    <p>{paragraph}</p>
+                    {chapter.split && k === 0 && (
+                      <figure class="fx-mass">
+                        <figcaption>
+                          {chapter.split.title} {chapter.split.values[0] + chapter.split.values[1]} {chapter.split.unit}
+                        </figcaption>
+                        <div style={{ '--split': chapter.split.values.map((n) => n + 'fr').join(' ') }}>
+                          {chapter.split.labels.map((label, j) => (
+                            <span>
+                              {label} {chapter.split?.values[j]} {chapter.split?.unit}
+                            </span>
+                          ))}
+                        </div>
+                      </figure>
+                    )}
+                  </>
+                ))}
+                {chapter.formula && (
+                  <div class="fx-equation">
+                    {chapter.formula.split(/   +/).map((term) => (
+                      <span>{term}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {chapter.questions.map((q, j) =>
+                j === 0 ? (
+                  <div class="fx-box" data-q={q.id} hidden />
+                ) : (
+                  <details class="fx-extra" hidden>
+                    <summary>
+                      {q.skill} <span class="fx-small" data-mark={q.id} />
+                    </summary>
+                    <div class="fx-box" data-q={q.id} />
+                  </details>
+                ),
+              )}
+            </section>
+          ))
+        }
+        <div class="fx-row fx-end" hidden>
+          <button type="button" class="fx-primary" data-quick>练一组变式</button>
+          <a href="#main">回到目录 ↑</a>
+        </div>
+      </div>
+    </div>
+    <section class="fx-session" tabindex="-1" aria-label="闭卷练习" hidden></section>
+  </article>
+</SiliconEmbersLayout>
+<script>
+  import '../../../lib/practiceReader';
+</script>

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "predev": "node scripts/prepare-brand-fonts.mjs && node scripts/generate-study-index.mjs",
-    "prebuild": "node scripts/prepare-brand-fonts.mjs && node scripts/generate-study-index.mjs && node scripts/write-route.mjs disable && node scripts/generate-site-css.mjs && node scripts/generate-build-meta.mjs",
+    "practice": "node scripts/practice.mjs",
+    "qa:practice": "node --experimental-strip-types scripts/qa-practice-engine.mjs && node scripts/qa-practice.mjs",
+    "prebuild": "node scripts/prepare-brand-fonts.mjs && node scripts/generate-study-index.mjs && node scripts/practice.mjs check && node scripts/write-route.mjs disable && node scripts/generate-site-css.mjs && node scripts/generate-build-meta.mjs",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
