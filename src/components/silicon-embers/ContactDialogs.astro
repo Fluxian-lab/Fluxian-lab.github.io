@@ -120,33 +120,58 @@ const copiedLabel = zh ? '已复制' : 'Copied';
   import { mountOnPage } from '../../lib/pageLifecycle';
 
   mountOnPage((signal) => {
-    let opener: HTMLElement | undefined;
-    let legacyHash: string | undefined;
-    let scrollOrigin: { x: number; y: number } | undefined;
-    const restorePosition = () => {
-      opener?.focus({ preventScroll: true });
-      if (scrollOrigin) window.scrollTo({ left: scrollOrigin.x, top: scrollOrigin.y, behavior: 'instant' });
+    type Origin = { x: number; y: number };
+    const position = (): Origin => ({ x: window.scrollX, y: window.scrollY });
+    let session: { dialog: HTMLDialogElement; opener?: HTMLElement; origin: Origin; legacy: boolean } | undefined;
+    const restoreScroll = ({ x, y }: Origin) => {
+      if (window.scrollY !== y || window.scrollX !== x) window.scrollTo({ left: x, top: y, behavior: 'instant' });
+    };
+    // Native close events are queued. A late event must not consume another dialog's focus or scroll.
+    const finish = (dialog: HTMLDialogElement) => {
+      if (!session || session.dialog !== dialog || dialog.open) return;
+      const { opener, origin, legacy } = session;
+      session = undefined;
+      if (legacy && location.hash === '#' + dialog.id)
+        history.replaceState(history.state, '', location.pathname + location.search);
+      if (opener?.isConnected && document.activeElement !== opener) opener.focus({ preventScroll: true });
+      restoreScroll(origin);
     };
     const close = (dialog: HTMLDialogElement) => {
       dialog.close();
-      restorePosition();
+      finish(dialog);
     };
-    const open = (id: string, trigger?: HTMLElement) => {
+    const open = (id: string, trigger?: HTMLElement, origin = position()) => {
       const dialog = document.getElementById(id);
       if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute('data-contact-modal')) return;
       if (dialog.open || document.querySelector('dialog[open]')) return;
-      opener = trigger;
-      scrollOrigin = { x: window.scrollX, y: window.scrollY };
+      session = { dialog, opener: trigger, origin, legacy: !trigger };
       dialog.showModal();
       dialog.scrollTop = 0;
-      if (scrollOrigin) window.scrollTo({ left: scrollOrigin.x, top: scrollOrigin.y, behavior: 'instant' });
+      restoreScroll(origin);
     };
     document.querySelectorAll<HTMLElement>('[data-contact-dialog]').forEach((trigger) => {
+      let pressed: Origin | undefined;
+      // Capture before the browser focuses the pointer target, including on a freshly resized page.
+      trigger.addEventListener(
+        'pointerdown',
+        (event) => {
+          pressed = event.isPrimary && event.button === 0 ? position() : undefined;
+        },
+        { signal, passive: true },
+      );
+      trigger.addEventListener(
+        'pointercancel',
+        () => {
+          pressed = undefined;
+        },
+        { signal },
+      );
       trigger.addEventListener(
         'click',
         (event) => {
           event.preventDefault();
-          open(trigger.dataset.contactDialog ?? '', trigger);
+          open(trigger.dataset.contactDialog ?? '', trigger, event.detail ? pressed : undefined);
+          pressed = undefined;
         },
         { signal },
       );
@@ -194,24 +219,11 @@ const copiedLabel = zh ? '已复制' : 'Copied';
         },
         { signal },
       );
-      dialog.addEventListener(
-        'close',
-        () => {
-          if (legacyHash === location.hash && legacyHash === '#' + dialog.id) {
-            history.replaceState(history.state, '', location.pathname + location.search);
-          }
-          legacyHash = undefined;
-          restorePosition();
-          opener = undefined;
-          scrollOrigin = undefined;
-        },
-        { signal },
-      );
+      dialog.addEventListener('close', () => finish(dialog), { signal });
     });
     const openLegacy = () => {
       const id = location.hash.slice(1);
       if (id !== 'wecom' && id !== 'wechat') return;
-      legacyHash = location.hash;
       open(id);
     };
     window.addEventListener('hashchange', openLegacy, { signal });

@@ -249,6 +249,8 @@ const sections = [
     --course: -45deg;
   }
   .editorial-identity {
+    /* This rail switches between normal flow and sticky. Its controls must not anchor the document on resize. */
+    overflow-anchor: none;
     z-index: 1;
     position: sticky;
     top: 80px;
@@ -652,12 +654,16 @@ const sections = [
     margin: 0;
   }
   @media (prefers-reduced-motion: no-preference) and (min-width: 901px) {
-    .editorial-identity,
-    .editorial-content {
-      animation: ink-in 520ms var(--fx-ease) both;
+    .editorial-identity {
+      animation: ink-fade 430ms var(--fx-ease) both;
+    }
+    @keyframes ink-fade {
+      from {
+        opacity: 0;
+      }
     }
     .editorial-content {
-      animation-delay: 70ms;
+      animation: ink-in 520ms var(--fx-ease) 70ms both;
     }
     @keyframes ink-in {
       from {
