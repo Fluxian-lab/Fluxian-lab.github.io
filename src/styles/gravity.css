@@ -262,7 +262,11 @@ html:not([data-theme='dark']) .gravity-background .disc-etch {
 .gravity-background .black-hole-scene .disc-etch {
   opacity: 0.9;
 }
-.gravity-background .black-hole-scene .depth-rear .disc-back:has(+ .disc-etch) {
+html[data-theme='dark']
+  .gravity-background[data-gravity-profile='home']
+  .black-hole-scene
+  .depth-rear
+  .disc-back:has(+ .disc-etch) {
   opacity: 0.28;
 }
 @media (max-width: 720px) {
