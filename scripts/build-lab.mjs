@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDownloads } from './lib/portable-labs.mjs';
 
 export function buildLab(root) {
   const directory = join(root, 'labs/distillation');
@@ -54,5 +55,9 @@ export function buildLab(root) {
 
 export const labIntegration = () => ({
   name: 'fluxian-distillation-lab',
-  hooks: { 'astro:build:done': ({ dir }) => buildLab(fileURLToPath(dir)) },
+  hooks: { 'astro:build:done': async ({ dir }) => {
+    const root=fileURLToPath(dir);
+    buildLab(root);
+    await buildDownloads(root);
+  } },
 });

@@ -39,6 +39,7 @@ function inspect(root, file) {
       if (
         file !== 'labs/distillation/index.html' &&
         file !== 'labs/distillation/standalone.html' &&
+        !(a['data-offline-lab']==='equipment' && /^labs\/(?:heat-exchanger|unit-operations)\/standalone\.html$/.test(file)) &&
         !['data-theme-init', 'data-theme-runtime', 'data-pwa-runtime', 'data-astro-rerun'].some((k) => k in a)
       )
         throw Error('Unreviewed inline script in ' + file);

@@ -1,0 +1,65 @@
+import { defaults } from './model.js';
+
+// Each trial holds both inlet conditions fixed and lets the outlet temperatures respond.
+const rating = { ...defaults, mode: 'rating' };
+
+export const challenges = [
+  {
+    title: '调密折流板',
+    view: 'shell',
+    question: '折流板间距减小，壳程压降怎样变化？',
+    options: ['减小', '不变', '增大'],
+    correct: 2,
+    // At this length, every 5 mm step changes the integer number of baffle spaces.
+    base: {
+      ...rating,
+      shell: 320,
+      length: 7.2,
+      tubes: 72,
+      hotFlow: 2.8,
+      coldFlow: 8,
+      coldFouling: 0.0004,
+      baffle: 180,
+    },
+    field: 'baffle',
+    target: 80,
+    instruction: '保持热水流量不变，把折流板间距从 180 mm 缩到 80 mm，观察流路和壳程压降。',
+    metric: '壳程压降',
+    unit: 'kPa',
+    read: (r) => r.shellDp,
+    why: '板间距缩小，热水横穿管束的通道变窄，流速升高。同样长的壳体内，热水还要多次转向，压降随之增大。',
+    digits: 2,
+  },
+  {
+    title: '增加管数',
+    view: 'tubes',
+    question: '冷水总流量和管程数不变，多装一些并联的换热管，管内水流会怎样？',
+    options: ['变快', '变慢', '不变'],
+    correct: 1,
+    base: { ...rating, tubes: 104 },
+    field: 'tubes',
+    target: 144,
+    instruction: '把总管数从 104 根调到 144 根，观察每程的管数和管内流速。',
+    metric: '管内流速',
+    unit: 'm/s',
+    read: (r) => r.tubeVelocity,
+    why: '两管程设备中，每程并联的管数从 52 根增加到 72 根。总流量不变，流通面积增大，管内平均流速就会降低。',
+    digits: 2,
+  },
+  {
+    title: '管内结垢',
+    view: 'overview',
+    question: '进水温度和流量都不变，管内水垢增加，热水流出时的温度会怎样？',
+    options: ['升高', '降低', '不变'],
+    correct: 0,
+    base: { ...rating, coldFouling: 0.00018 },
+    field: 'coldFouling',
+    target: 0.00078,
+    instruction: '把管程污垢热阻从 0.00018 调到 0.00078 m²·K/W，观察热水出口温度。',
+    metric: '热水出口温度',
+    unit: '°C',
+    read: (r) => r.hotOut,
+    why: '水垢增加了管壁两侧传热的阻力。同样的换热面积下，热水传给冷水的热量减少，流出时就更热。',
+    digits: 1,
+  },
+];

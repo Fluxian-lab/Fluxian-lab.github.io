@@ -224,6 +224,22 @@
     "pwa": true
   },
   {
+    "id": "labs",
+    "domain": "brand",
+    "kind": "static",
+    "zh": {
+      "path": "/labs/",
+      "h1": "化工原理实验室"
+    },
+    "en": {
+      "path": "/en/labs/",
+      "h1": "Chemical Engineering Lab"
+    },
+    "canonical": true,
+    "sitemap": true,
+    "pwa": false
+  },
+  {
     "id": "topics",
     "domain": "brand",
     "kind": "static",

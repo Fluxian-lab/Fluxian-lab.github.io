@@ -10,9 +10,13 @@
     "prebuild": "node scripts/prepare-brand-fonts.mjs && node scripts/generate-study-index.mjs && node scripts/practice.mjs check && node scripts/write-route.mjs disable && node scripts/generate-site-css.mjs && node scripts/generate-build-meta.mjs",
     "dev": "astro dev",
     "build": "astro build",
+    "build:labs": "node scripts/build-labs-offline.mjs",
     "preview": "astro preview",
     "qa": "npm run build && node scripts/qa-check.mjs",
     "qa:routes": "node scripts/qa-check.mjs",
+    "qa:labs": "node scripts/qa-lab-heat.mjs && node scripts/qa-lab-operations.mjs && node scripts/qa-lab-geometry.mjs && node scripts/qa-lab-heat-scenes.mjs && node scripts/qa-lab-pump-scenes.mjs && node scripts/qa-lab-heat-challenges.mjs && node scripts/qa-lab-operations-challenges.mjs && node scripts/qa-lab-process-art.mjs && node scripts/qa-lab-distillation.mjs && node scripts/lab-mobile-qa.mjs && node scripts/qa-labs.mjs && node scripts/qa-lab-teaching.mjs",
+    "qa:labs:offline": "node scripts/qa-labs.mjs --offline && node scripts/qa-lab-teaching.mjs --offline",
+    "qa:labs:classroom": "node scripts/qa-lab-classroom.mjs",
     "qa:route-contract": "node scripts/route-contract-qa.mjs",
     "qa:data-contract": "node scripts/data-contract-qa.mjs",
     "qa:course-content": "node scripts/course-content-qa.mjs",
@@ -48,7 +52,8 @@
     "@fontsource-variable/noto-serif-sc": "5.2.10",
     "@fontsource-variable/source-serif-4": "5.2.4",
     "astro": "^6.0.0",
-    "micromark": "4.0.2"
+    "micromark": "4.0.2",
+    "ogl": "^1.0.11"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.9",

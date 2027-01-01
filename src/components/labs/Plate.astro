@@ -1,0 +1,128 @@
+---
+interface Props {
+  equipment: string;
+}
+const { equipment } = Astro.props;
+const seq = (length: number) => Array.from({ length }, (_, i) => i);
+---
+
+<svg
+  class="instrument"
+  viewBox="0 0 324 230"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.35"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <g class="guide">
+    <path d="M12 115H312M162 7V223" stroke-dasharray="12 4 2 4"></path>
+    {
+      seq(15).map((i) => (
+        <path d={`M${22 + i * 20} 24v${i % 5 === 2 ? 7 : 3}m0 ${i % 5 === 2 ? 175 : 179}v${i % 5 === 2 ? -7 : -3}`} />
+      ))
+    }
+    <path d="M14 31h10m-5-5v10M300 31h10m-5-5v10M14 199h10m-5-5v10M300 199h10m-5-5v10"></path>
+  </g>
+  {
+    equipment === 'distillation' ? (
+      <g>
+        <path d="M125 190V49a37 24 0 0 1 74 0v141a37 15 0 0 1-74 0Z" class="wash" />
+        <path d="M122 50h80m-80 5h80m-80 130h80m-80 5h80M132 197l-6 18h72l-6-18M120 215h85" />
+        {seq(5).map((i) => (
+          <g transform={`translate(${i % 2 ? 324 : 0} ${68 + i * 25}) scale(${i % 2 ? -1 : 1} 1)`}>
+            <path d="M125 0h62v-7m0 7 4 18M135 0v-6h7v6m11 0v-6h7v6m11 0v-6h7v6" />
+            <path class="cool" d="M128 -3h55m9 1 2 12m-3-4 3 4 1-5" />
+          </g>
+        ))}
+        <path class="hot" d="M162 25V10h94v25m-4-7 4 7 4-7M87 150h38m-7-4 7 4-7 4M165 149v-17m-4 5 4-5 4 5" />
+        <>
+          <circle cx="256" cy="56" r="21" />
+          <circle cx="87" cy="171" r="21" />
+        </>
+        <path d="M228 57l17-9 7 16 7-16 7 16 17-9M60 173l17-10 7 16 7-16 7 16 16-10" />
+        <path
+          class="cool"
+          d="M35 112h90m-8-5 8 5-8 5M256 77v16h-57m7-4-7 4 7 4M256 93h35m-7-4 7 4-7 4M162 204v16H87v-28M87 220H42m7-4-7 4 7 4"
+        />
+        <path class="guide" d="M114 46H97m17 145H97m7-146v146m-4-141 4-5 4 5m-8 136 4 5 4-5" />
+      </g>
+    ) : equipment === 'heat-exchanger' ? (
+      <g>
+        <path d="M26 69H296V161H26ZM26 115H68" class="wash" />
+        <path d="M37 69V40h16v29M32 40h26M37 161v29h16v-29M32 190h26M84 69V40h16v29M79 40h26M223 161v29h16v-29M218 190h26" />
+        {[21, 62, 70, 249, 257, 296].map((x) => (
+          <rect x={x} y="62" width="5" height="106" />
+        ))}
+        {seq(8).map((i) => (
+          <path class="cool" d={`M74 ${80 + i * 10}h176`} />
+        ))}
+        {seq(4).map((i) => (
+          <path d={`M${109 + i * 33} ${i % 2 ? 161 : 69}v${i % 2 ? -65 : 65}h3v${i % 2 ? 65 : -65}`} />
+        ))}
+        <path
+          class="hot"
+          d="M92 31v58C92 121 98 147 111 147S130 83 144 83S163 147 177 147S196 83 210 83S231 127 231 153V200m-5-8 5 8 5-8M88 52l4 7 4-7"
+        />
+        <path
+          class="cool"
+          d="M45 31v47q0 12 12 12h32m-7-4 7 4-7 4M41 52l4 7 4-7M250 90h10q46 25 0 50h-10m7-4-7 4 7 4M73 140H57q-12 0-12 12v48m-5-8 5 8 5-8"
+        />
+        <path d="M102 161l-6 13h31l-6-13m64 0-6 13h31l-6-13" />
+        <path class="guide" d="M72 56V23m180 33V23M72 28h180m-172-4-8 4 8 4m164-8 8 4-8 4" />
+      </g>
+    ) : (
+      <g>
+        <path d="M119 49h119v30h-63A76 76 0 1 1 119 49Z" class="wash" />
+        <>
+          <circle cx="119" cy="125" r="59" />
+          <circle cx="119" cy="125" r="18" />
+          <circle cx="119" cy="125" r="13" class="cool" />
+        </>
+        {seq(6).map((i) => (
+          <path transform={`rotate(${i * 60} 119 125)`} d="M118 107Q116 83 81 82Q119 77 125 108Z" class="hot" />
+        ))}
+        <path d="M235 42h6v44h-6Zm-162 143-12 23h117l-14-23M54 208h132" />
+        <path class="cool" d="M119 60h101m-7-4 7 4-7 4M51 133q-7-36 26-61m-8 2 8-2-2 8" />
+        <>
+          <path d="M208 102v80h97" />
+          <path class="cool" d="M209 168Q262 168 295 112" />
+          <path class="hot" d="M209 112Q262 112 295 168" />
+        </>
+        <path class="guide" d="M274 183v-43h-66" stroke-dasharray="3 3" />
+        <circle cx="274" cy="140" r="4" fill="currentColor" />
+      </g>
+    )
+  }
+</svg>
+<style>
+  .instrument {
+    display: block;
+    width: 100%;
+    max-height: 252px;
+    margin: 0 auto;
+    color: var(--ink);
+  }
+  .guide {
+    opacity: 0.33;
+    stroke-width: 1;
+  }
+  .wash {
+    fill: var(--accent-soft);
+  }
+  .cool {
+    stroke: #216e93;
+    stroke-width: 1.7;
+  }
+  .hot {
+    stroke: #aa4c1c;
+    stroke-width: 1.8;
+  }
+  :global([data-theme='dark']) .cool {
+    stroke: #86bfd2;
+  }
+  :global([data-theme='dark']) .hot {
+    stroke: #ebaf65;
+  }
+</style>

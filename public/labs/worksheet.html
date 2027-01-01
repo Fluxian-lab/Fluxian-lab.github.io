@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>随堂观察单 · FLUXIAN-LAB</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --bg: #f3f6f6;
+        --paper: white;
+        --main: #132f40;
+        --secondary: #46616d;
+        --line: #c4d5d9;
+        --accent: #00665d;
+        --soft: #e1f1ed;
+        --warning: #a3451d;
+        accent-color: var(--accent);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1419;
+          --paper: #131f25;
+          --main: #e7f2f3;
+          --secondary: #a9bec6;
+          --line: #344951;
+          --accent: #82dbcb;
+          --soft: #173b3c;
+          --warning: #ffb191;
+          color-scheme: dark;
+        }
+      }
+      body {
+        margin: 0;
+        color: var(--main);
+        background: var(--bg);
+        font:
+          16px/1.6 'Microsoft YaHei',
+          'PingFang SC',
+          system-ui,
+          sans-serif;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        line-height: 1.4;
+      }
+      h1 {
+        font-size: clamp(24px, 3.2vw, 33px);
+      }
+      h2 {
+        font-size: clamp(19px, 2.6vw, 25px);
+      }
+      button,
+      select,
+      input,
+      textarea,
+      a {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      a,
+      select {
+        cursor: pointer;
+      }
+      button,
+      select,
+      .button {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        min-height: 42px;
+        padding: 7px 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      button:hover:not(:disabled),
+      .button:hover {
+        background: var(--soft);
+        border-color: var(--accent);
+      }
+      .primary,
+      .primary:hover:not(:disabled) {
+        color: var(--paper);
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .primary:hover:not(:disabled) {
+        filter: brightness(1.12);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      a {
+        text-underline-offset: 4px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      header,
+      main,
+      footer {
+        max-width: 1120px;
+        margin: auto;
+        padding-inline: clamp(14px, 4vw, 44px);
+      }
+      header,
+      footer,
+      .heading,
+      .navButtons,
+      .menu,
+      .count,
+      .two {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        justify-content: space-between;
+      }
+      header {
+        padding-block: 16px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      header a {
+        font-weight: bold;
+        color: var(--accent);
+        font-size: 15px;
+      }
+      .heading {
+        margin: 25px 0 20px;
+        flex-wrap: wrap;
+      }
+      .heading p,
+      footer,
+      p small {
+        color: var(--secondary);
+        font-size: 14px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 245px minmax(0, 1fr);
+        gap: clamp(15px, 3vw, 32px);
+      }
+      #list {
+        align-self: start;
+      }
+      #list h3 {
+        font-size: 13px;
+        margin: 13px 0 5px;
+        color: var(--secondary);
+      }
+      #list h3:first-child {
+        margin-top: 0;
+      }
+      #list button {
+        gap: 8px;
+        width: 100%;
+        justify-content: flex-start;
+        border: none;
+        min-height: 38px;
+        padding: 7px 8px;
+        margin: 1px 0;
+        background: transparent;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+      }
+      #list button:hover,
+      #list button[aria-current='step'] {
+        color: var(--accent);
+        background: var(--soft);
+      }
+      #list button[aria-current='step'] {
+        box-shadow: inset 3px 0 var(--accent);
+        font-weight: 700;
+      }
+      #list span {
+        color: var(--secondary);
+        font:
+          14px Consolas,
+          monospace;
+      }
+      #list button[data-done='yes']::after {
+        content: '✓';
+        margin-left: auto;
+        font-weight: bold;
+        color: var(--accent);
+      }
+      #choice {
+        display: none;
+      }
+      #stage {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: clamp(16px, 2.2vw, 29px);
+        min-width: 0;
+      }
+      .count {
+        color: var(--accent);
+        font-size: 14px;
+        font-weight: bold;
+        margin-bottom: 12px;
+      }
+      #saved {
+        font-weight: 500;
+        color: var(--secondary);
+        font-size: 13px;
+      }
+      #saved.done {
+        color: var(--accent);
+      }
+      fieldset {
+        margin: 18px 0 0;
+        border: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      legend,
+      label {
+        font-size: 14px;
+        color: var(--secondary);
+        font-weight: 600;
+        padding: 0;
+      }
+      #options {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+      #options label {
+        display: flex;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        cursor: pointer;
+        min-height: 44px;
+        color: var(--main);
+        font-size: 15px;
+        font-weight: 500;
+      }
+      #options input {
+        margin: 0 7px 0 0;
+        width: 16px;
+        height: 16px;
+      }
+      #options label:has(:checked) {
+        color: var(--accent);
+        background: var(--soft);
+        border-color: var(--accent);
+      }
+      #prompt {
+        background: var(--bg);
+        margin: 18px 0;
+        padding: 13px 15px;
+        border-left: 3px solid var(--accent);
+        font-size: 15px;
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      #prompt a {
+        white-space: nowrap;
+        flex: none;
+        color: var(--accent);
+      }
+      #prompt small {
+        display: block;
+        margin-top: 4px;
+        color: var(--secondary);
+        font-size: 13px;
+      }
+      .two {
+        align-items: stretch;
+        gap: 12px;
+      }
+      .two label {
+        flex: 1;
+        min-width: 0;
+      }
+      input:not([type='radio']),
+      textarea {
+        width: 100%;
+        display: block;
+        margin: 5px 0 11px;
+        min-height: 44px;
+        min-width: 0;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        color: var(--main);
+        padding: 9px 10px;
+        line-height: 1.45;
+        font-family: inherit;
+        font-weight: 400;
+        font-size: 16px;
+        font-variant-numeric: tabular-nums;
+      }
+      textarea {
+        resize: vertical;
+      }
+      input[aria-invalid='true'] {
+        border-color: var(--warning);
+      }
+      #invalid {
+        color: var(--warning);
+        font-size: 14px;
+        margin-bottom: 8px;
+      }
+      #invalid:empty {
+        display: none;
+      }
+      .navButtons {
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+        margin-top: 17px;
+        flex-wrap: wrap;
+      }
+      #notice {
+        color: var(--secondary);
+        font-size: 14px;
+        min-width: 0;
+      }
+      footer {
+        padding-block: 18px 28px;
+        align-items: flex-start;
+      }
+      #paper {
+        display: none;
+      }
+      @media (max-width: 840px) {
+        .grid {
+          display: block;
+        }
+        #list {
+          display: none;
+        }
+        #choice {
+          display: block;
+          width: 100%;
+          padding: 9px 6px;
+          font-size: 15px;
+          margin-bottom: 10px;
+          min-height: 44px;
+        }
+        header {
+          flex-wrap: wrap;
+          gap: 7px;
+          padding-block: 10px;
+        }
+        header a {
+          font-size: 14px;
+        }
+        .menu {
+          gap: 6px;
+        }
+        .menu button {
+          font-size: 14px;
+          min-height: 40px;
+          padding: 6px 10px;
+        }
+        .heading {
+          margin-block: 16px;
+          gap: 5px;
+        }
+        .heading p {
+          font-size: 13px;
+        }
+        #options label {
+          font-size: 14px;
+          padding: 7px 9px;
+        }
+      }
+      @media (max-width: 570px) {
+        #prompt {
+          display: block;
+          padding: 11px 12px;
+        }
+        #prompt a {
+          margin-top: 8px;
+          min-height: 44px;
+        }
+        #options label {
+          flex: 1 1 auto;
+        }
+        #name {
+          font-size: 13px;
+        }
+        .heading {
+          align-items: flex-start;
+        }
+        #progress {
+          font-size: 14px;
+        }
+        #stage {
+          padding: 14px;
+        }
+        .two {
+          gap: 8px;
+        }
+        .two label {
+          font-size: 13px;
+        }
+        #notice {
+          flex: 1 0 100%;
+          order: 3;
+        }
+        .count {
+          gap: 4px;
+          flex-wrap: wrap;
+        }
+        footer {
+          font-size: 13px;
+        }
+      }
+      @page {
+        size: A4;
+        margin: 14mm;
+        background: #fff;
+      }
+      @media print {
+        html {
+          color-scheme: light;
+          background: #fff;
+        }
+        body {
+          background: white;
+          color: #112a3a;
+          font-size: 10.5pt;
+          line-height: 1.58;
+        }
+        header,
+        main,
+        footer {
+          display: none;
+        }
+        #paper {
+          display: block;
+        }
+        #paper section + section {
+          break-before: page;
+        }
+        #paper h1 {
+          font-size: 17pt;
+          margin-bottom: 12pt;
+        }
+        #paper h2 {
+          font-size: 11pt;
+          margin-bottom: 4pt;
+        }
+        #paper article {
+          border-top: 1px solid #bdccd2;
+          padding: 10pt 0;
+          break-inside: avoid;
+          overflow-wrap: anywhere;
+        }
+        #paper p {
+          margin: 3pt 0;
+          white-space: pre-line;
+        }
+        #paper article p:first-of-type {
+          color: #415b67;
+          font-size: 10pt;
+        }
+        #paper h1 {
+          color: #035d56;
+        }
+        #paper section:first-child article {
+          min-height: 123pt;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="index.html" target="_blank" rel="noopener noreferrer">FLUXIAN-LAB · 实验室 ↗</a>
+      <div class="menu"><button id="export">下载记录</button><button id="print">打印 / PDF</button></div>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <h1>随堂观察单</h1>
+          <p>先选预测，再打开实验。回到本页记录读数，用自己的话说明原因。</p>
+        </div>
+        <strong id="progress" role="status"></strong>
+      </div>
+      <div class="grid">
+        <nav id="list" aria-label="选择观察题"></nav>
+        <select id="choice" aria-label="选择观察题"></select>
+        <article id="stage">
+          <div class="count"><span id="name"></span><span id="saved"></span></div>
+          <h2 id="question" tabindex="-1"></h2>
+          <fieldset>
+            <legend>我的预测</legend>
+            <div id="options"></div>
+          </fieldset>
+          <div id="prompt">
+            <div>
+              <p id="instruction"></p>
+              <small id="path"></small>
+            </div>
+            <a class="button" target="_blank" rel="noopener noreferrer" id="open">打开实验 ↗</a>
+          </div>
+          <div class="two">
+            <label
+              ><span id="label0"></span
+              ><input id="before" inputmode="decimal" maxlength="18" autocomplete="off" aria-describedby="invalid"
+            /></label>
+            <label
+              ><span id="label1"></span
+              ><input id="after" inputmode="decimal" maxlength="18" autocomplete="off" aria-describedby="invalid"
+            /></label>
+          </div>
+          <p id="invalid" role="alert"></p>
+          <label
+            >我的解释<textarea
+              rows="2"
+              id="why"
+              maxlength="180"
+              autocomplete="off"
+              placeholder="哪些条件保持不变？读数的变化说明了什么？"
+            ></textarea>
+          </label>
+          <div class="navButtons">
+            <button id="prev">上一题</button><span id="notice" role="status"></span
+            ><button id="next" class="primary">下一题 →</button>
+          </div>
+        </article>
+      </div>
+      <noscript>请启用 JavaScript。离线包内另附学生观察单 PDF。</noscript>
+    </main>
+    <footer><span id="privacy">记录只留在当前标签页，不会上传。关闭前请下载或打印。</span></footer>
+    <div id="paper"></div>
+    <script src="/scripts/lab-worksheet.js"></script>
+  </body>
+</html>

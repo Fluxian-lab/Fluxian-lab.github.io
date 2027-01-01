@@ -15,11 +15,20 @@ const normalizePath = (path: string) => (path.endsWith('/') ? path : `${path}/`)
 const currentPath = normalizePath(Astro.url.pathname);
 // A Chinese-only lesson has an English course overview, but no translation of that lesson.
 const overview = isZh && currentPath.startsWith(coursePaths.zh + '/') && currentPath !== coursePaths.zh + '/';
-const switchLabel = overview
-  ? '课程英文概览 · English course overview'
-  : isZh
-    ? '切换至英文 · English'
-    : 'Switch to Chinese · 中文';
+const labOverview = isZh && currentPath.startsWith('/labs/') && currentPath !== '/labs/';
+const downloadName =
+  currentPath === '/labs/heat-exchanger/'
+    ? '列管换热器'
+    : currentPath === '/labs/unit-operations/'
+      ? '单元操作实验'
+      : '';
+const switchLabel = labOverview
+  ? '实验室英文概览 · English lab overview'
+  : overview
+    ? '课程英文概览 · English course overview'
+    : isZh
+      ? '切换至英文 · English'
+      : 'Switch to Chinese · 中文';
 const homePath = normalizePath(copy.homeHref);
 const isHome = currentPath === homePath;
 const isActive = (href: string) => {
@@ -51,6 +60,33 @@ const isActive = (href: string) => {
     }
   </nav>
   <HeaderTools lang={isZh ? 'zh' : 'en'}>
+    {
+      downloadName && (
+        <a
+          class="lab-download"
+          href={currentPath + 'standalone.html'}
+          download={'FLUXIAN-' + downloadName + '.html'}
+          data-astro-reload
+          aria-label={'下载' + downloadName + '离线版'}
+          title="下载离线单文件"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+          </svg>
+          <span>离线版</span>
+        </a>
+      )
+    }
     <a
       class="language-link"
       href={overview ? coursePaths.en + '/' : copy.switchHref}
@@ -153,6 +189,37 @@ const isActive = (href: string) => {
     font-family: var(--font-mono);
     font-size: 0.72rem;
     letter-spacing: 0.06em;
+  }
+  .lab-download {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 40px;
+    min-height: 44px;
+    padding: 0 5px;
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .lab-download:hover,
+  .lab-download:focus-visible {
+    color: var(--accent);
+  }
+  @media (max-width: 900px) {
+    .lab-download span {
+      display: none;
+    }
+  }
+  @media (max-width: 380px) {
+    .sa-nav:has(.lab-download) .language-link,
+    .sa-nav:has(.lab-download) .lab-download {
+      min-width: 32px;
+    }
+    .sa-nav:has(.lab-download) .sa-brand {
+      --brand-name-size: 0.65rem;
+    }
   }
 
   @media (min-width: 901px) {

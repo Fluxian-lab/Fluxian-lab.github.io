@@ -132,8 +132,9 @@ async function checkMetadataAndShell(page, route) {
     const labels = await header.locator('.primary-nav .primary-link').allInnerTexts();
     if (primaryLabels.length !== expected.length || labels.some((label, index) => label.trim() !== expected[index]))
       fail(`${route.path}: primary navigation differs from home: ${labels.join(', ')}`);
-    if ((await header.locator('.primary-nav a[href="/labs/distillation/"]').count()) !== 1)
-      fail(`${route.path}: missing distillation lab link`);
+    const labHref = route.lang === 'en' ? '/en/labs/' : '/labs/';
+    if ((await header.locator(`.primary-nav a[href="${labHref}"]`).count()) !== 1)
+      fail(`${route.path}: missing lab index link`);
     if (await header.locator('.secondary-toggle, .secondary-nav, #menuToggle, #navLinks').count())
       fail(`${route.path}: legacy secondary navigation remains`);
     if ((await header.locator('nav a').filter({ hasText: /^\s*(主站|Home)\s*$/ }).count()) !== 1)

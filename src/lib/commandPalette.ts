@@ -91,10 +91,10 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
     },
     {
       lang,
-      title: zh ? '实验室 · 浮阀精馏塔' : 'Labs · Valve tray distillation',
-      href: '/labs/distillation/',
+      title: zh ? '化工原理实验室' : 'Chemical Engineering Lab',
+      href: prefix + '/labs/',
       kind: zh ? '资源' : 'Resource',
-      description: zh ? '三维交互与精馏计算' : '3D model and calculations in Chinese',
+      description: zh ? '设备设计与单元操作实验' : 'Equipment design and unit operations',
     },
     {
       lang,

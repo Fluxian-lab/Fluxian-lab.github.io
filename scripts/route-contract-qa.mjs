@@ -17,6 +17,7 @@ const requiredIds = [
   'resume-academic',
   'resume-career',
   'resources',
+  'labs',
   'topics',
   'topic-detail',
 ];
@@ -35,6 +36,7 @@ const expectedStaticPaths = {
   'resume-academic': { zh: '/resume-academic', en: '/en/resume-academic' },
   'resume-career': { zh: '/resume-career', en: '/en/resume-career' },
   resources: { zh: '/resources/', en: '/en/resources/' },
+  labs: { zh: '/labs/', en: '/en/labs/' },
   topics: { zh: '/topics/', en: '/en/topics/' },
 };
 const expectedPatternRoutes = {

@@ -11,6 +11,8 @@ const expected = {
   model: 'ae9640f4fcb00cc8adfc6eb87ca2147689eb5eb15d9bb73dcf9bf8f9939ef30d',
   save: '38b54414dd95a0ddc0251d6bcea005937cfb14832e7da19f6ad2395babe73cf2',
   csv: '59cc02969fb4524f6b6e4c24f38dfe720ee3033094732486ee79c1d3345378f8',
+  // The eighth pane appends its own table to the unchanged seven-pane CSV.
+  loads: '1388ed2d7a2869a1fc203b8a552bdf3879108af3bc9750e13937b4ba88fd5334',
 };
 const hash = (data) => createHash('sha256').update(data).digest('hex');
 const config = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
@@ -26,10 +28,16 @@ async function checkResults(page) {
   assert.equal(model.p.n, 116, 'Initial model must use the actual calculation, not the fallback tray');
   assert.equal(hash(JSON.stringify(model)), expected.model, 'Default geometry or physical data changed');
   await page.locator('#openBench').click();
-  for (const action of ['save', 'csv']) {
-    const bytes = await readFile(await download(page, '[data-act="' + action + '"]'));
-    assert.equal(hash(bytes), expected[action], action + ' export differs from the reference calculation');
-  }
+  const saved = await readFile(await download(page, '[data-act=save]'));
+  assert.equal(hash(saved), expected.save, 'JSON export differs from the reference calculation');
+  const csv = await readFile(await download(page, '[data-act=csv]'));
+  await page.locator('#bnav [data-act=nav7]').click();
+  const loads = await readFile(await download(page, '[data-act=loadCsv]'));
+  assert.equal(hash(loads), expected.loads, 'Three-load table changed');
+  // Combined CSV uses CRLF in place of the standalone table's UTF-8 BOM.
+  const suffix = Buffer.concat([Buffer.from('\r\n'), loads.subarray(3)]);
+  assert(csv.subarray(-suffix.length).equals(suffix), 'Combined CSV differs from the separate load table');
+  assert.equal(hash(csv.subarray(0, -suffix.length)), expected.csv, 'Original CSV calculation changed');
   await page.locator('[data-act=back]').click();
 }
 
@@ -66,8 +74,27 @@ async function checkImportWithoutGpu(page, url) {
   await select('corrupt.json');
   await page.waitForFunction(() => document.getElementById('status').textContent.includes('已保留'));
   assert.equal(await page.locator('#z_rate').inputValue(), '19030');
-  assert.equal(await page.locator('#bnav button').count(), 7);
+  assert.equal(await page.locator('#bnav button').count(), 8);
+  await page.locator('#bnav [data-act=nav7]').click();
+  await page.locator('[data-answer="0"]').click();
+  assert.equal(await page.locator('#quizFeedback').getAttribute('data-correct'), 'true');
   assert(await page.locator('[data-act="csv"]').isEnabled());
+}
+
+async function checkDegradedBundles(page, url) {
+  // A failed model request skips all its code, unlike WebGL context creation failure.
+  await page.route(/\/lab-(katex|model)\.[a-f0-9]+\.js$/, (route) => route.abort());
+  await page.goto(url);
+  assert.match(await page.locator('#warn').innerText(), /原始文本/);
+  await page.locator('#warn button').click();
+  await page.locator('#bnav [data-act=nav7]').click();
+  assert.match(await page.locator('#output').innerText(), /三档负荷均通过/);
+  await page.unrouteAll();
+  await page.route('**/lab-workbench.*.js', (route) => route.abort());
+  await page.goto(url);
+  assert.match(await page.locator('#warn').innerText(), /计算模块未能加载/);
+  assert.equal(await page.locator('#stage canvas').count(), 1);
+  for (const control of ['#openBench', '#predictLoad', '#lessonLink']) assert(await page.locator(control).isDisabled());
 }
 
 export async function checkLabRegression(browser, base) {
@@ -113,8 +140,11 @@ export async function checkLabRegression(browser, base) {
   const fallback = await open();
   await checkImportWithoutGpu(fallback, url);
   await fallback.close();
+  const degraded = await open();
+  await checkDegradedBundles(degraded, url);
+  await degraded.close();
   assert.deepEqual(failures, []);
   console.log(
-    'Lab geometry, CSV/JSON parity, 12 scene swaps, offline download, no WebGL, import races and invalid files passed.',
+    'Lab geometry, CSV/JSON parity, 12 scene swaps, offline download, no WebGL, missing bundles and import races passed.',
   );
 }

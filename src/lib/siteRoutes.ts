@@ -17,6 +17,7 @@ export const routeIds = [
   'resume-academic',
   'resume-career',
   'resources',
+  'labs',
   'topics',
   'topic-detail',
 ] as const;

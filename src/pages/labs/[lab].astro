@@ -1,0 +1,44 @@
+---
+import SiliconEmbersLayout from '../../layouts/SiliconEmbersLayout.astro';
+import { labs } from '../../data/labs';
+import { routePath } from '../../lib/siteRoutes';
+
+export function getStaticPaths() {
+  return labs.filter(({ id }) => id !== 'distillation').map((item) => ({ params: { lab: item.id }, props: { item } }));
+}
+const { item } = Astro.props;
+---
+
+<SiliconEmbersLayout
+  lang="zh"
+  title={item.zh.title + ' · 化工原理实验室 | FLUXIAN-LAB'}
+  description={item.zh.description}
+  canonicalPath={item.href}
+  alternatePath={routePath('labs', 'en')}
+>
+  <link rel="stylesheet" href="/labs/shared/bench.css" />
+  <div class="lab-bench" id="lab-bench" data-lab={item.id}>
+    <a href={routePath('labs', 'zh')}>← 化工原理实验室</a>
+    <h1>{item.zh.title}</h1>
+    <p>{item.zh.description}</p>
+    <p role="status">正在加载交互实验，请开启 JavaScript。</p>
+  </div>
+  <script>
+    import { mountOnPage } from '../../lib/pageLifecycle';
+    mountOnPage(async (signal) => {
+      const root = document.querySelector<HTMLElement>('#lab-bench');
+      if (!root || !['heat-exchanger', 'unit-operations'].includes(root.dataset.lab ?? '')) return;
+      const url = new URL('/labs/' + root.dataset.lab + '/app.js', location.origin).href;
+      try {
+        const app = await import(/* @vite-ignore */ url);
+        if (!signal.aborted) app.start(root, signal, () => import('../../lib/labGraphics'));
+      } catch (error) {
+        const status = root.querySelector('[role=status]');
+        if (status) {
+          status.textContent = '交互实验加载失败，请刷新页面或检查网络。';
+          status.setAttribute('title', String(error));
+        } else throw error;
+      }
+    });
+  </script>
+</SiliconEmbersLayout>

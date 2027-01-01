@@ -1,5 +1,6 @@
 import { getCollection } from 'astro:content';
 import { coursePaths } from '../data/courseCatalog';
+import { labs } from '../data/labs';
 import { absoluteUrl } from '../data/siteConfig';
 import { canonicalRoutes } from '../lib/siteRoutes';
 import { articles, articlePath } from '../lib/articles';
@@ -46,7 +47,7 @@ export async function GET() {
       priority: path === '/' || path === '/en/' ? '1.0' : path.includes('silicon-ashes') ? '0.8' : '0.55',
     })),
     ...courseRoutes,
-    { path: '/labs/distillation/', lastmod: new Date('2026-12-27T00:00:00Z'), priority: '0.7' },
+    ...labs.map(({ href }) => ({ path: href, lastmod: new Date('2027-01-01T00:00:00Z'), priority: '0.7' })),
     ...(articles[0] ? [{ path: articlePath(), lastmod: new Date(articles[0].date), priority: '0.6' }] : []),
     ...articles.map(({ slug, date }) => ({ path: articlePath(slug), lastmod: new Date(date), priority: '0.55' })),
     ...(riverbound[0] ? [{ path: riverboundPath(), lastmod: new Date(riverbound[0].date), priority: '0.6' }] : []),

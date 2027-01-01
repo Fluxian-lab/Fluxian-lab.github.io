@@ -35,6 +35,12 @@ await withPreview(async () => {
     };
     const model = 'body, .sa-nav, body>header, #nav, .tools, #lenses, #quick, #metrics, #tabs, #panel';
     await page.waitForSelector('#stage canvas');
+    const theme = page.locator('[data-theme-toggle]');
+    for (const name of ['light', 'dark']) {
+      await theme.tap();
+      assert.equal(await theme.getAttribute('data-theme-state'), name);
+      assert.equal(await theme.getAttribute('aria-pressed'), String(name === 'dark'));
+    }
     await tap('#siteMenu');
     assert(await visible('#siteLinks'));
     await tap('#siteMenu');
@@ -58,8 +64,16 @@ await withPreview(async () => {
       await checkWidth(model);
     }
     await tap('#toModel');
+    await tap('#predictLoad');
+    await tap('[data-prediction="0"]');
+    await tap('[data-load="2"]');
+    assert.equal(await page.locator('#trialFeedback').getAttribute('data-correct'), 'true');
+    await checkWidth('#loadTrial, #trialMeasure, #trialGraph');
+    await tap('#trialDone');
+    assert(!(await visible('#loadTrial')));
     await tap('#openBench');
-    for (let i = 1; i <= 7; ++i) {
+    assert.equal(await page.locator('#bnav button').count(), 8);
+    for (let i = 1; i <= 8; ++i) {
       await tap('#bnav button:nth-child(' + i + ')');
       assert(await visible('#paper'));
       await checkWidth('#bench, .btop, #paper, #output');

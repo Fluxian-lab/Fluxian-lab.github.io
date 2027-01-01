@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { canonicalRoutes, routePath } from '../lib/siteRoutes';
 import { coursePaths } from '../data/courseCatalog';
+import { labs } from '../data/labs';
 import { articles, articlePath } from '../lib/articles';
 import { riverbound, riverboundPath } from '../lib/riverbound';
 import projects from '../data/portfolio.json';
@@ -20,15 +21,13 @@ export const GET: APIRoute = async () => {
       ? { page: '页面', project: '作品', resource: '资源', course: '课程' }
       : { page: 'Page', project: 'Project', resource: 'Resource', course: 'Course' };
     return [
-      {
+      ...labs.map((lab) => ({
         lang,
-        title: isZh ? '实验室 · 浮阀精馏塔' : 'Labs · Valve tray distillation',
-        href: '/labs/distillation/',
+        title: (isZh ? '实验室 · ' : 'Labs · ') + lab[lang].title,
+        href: lab.href,
         kind: labels.resource,
-        description: isZh
-          ? '三维交互实验、苯–甲苯分离与 McCabe–Thiele 图解计算'
-          : 'Interactive distillation column and McCabe–Thiele calculations in Chinese',
-      },
+        description: isZh ? lab[lang].description + ' ' + lab.keywords : lab[lang].description + ' (Chinese)',
+      })),
       ...(isZh
         ? articles.map(({ title, slug, body }) => ({
             lang,

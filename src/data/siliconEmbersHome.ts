@@ -1,4 +1,5 @@
 import { coursePaths } from './courseCatalog';
+import { routePath } from '../lib/siteRoutes';
 
 const courseBase = `${coursePaths.zh}/`;
 
@@ -18,7 +19,7 @@ export const siliconEmbersHomeCopy = {
       { label: '主站', href: '/' },
       { label: '资源', href: '/resources/' },
       { label: '作品', href: '#works' },
-      { label: '实验室', href: '/labs/distillation/' },
+      { label: '实验室', href: routePath('labs', 'zh') },
     ],
     hero: {
       eyebrow: '',
@@ -148,7 +149,7 @@ export const siliconEmbersHomeCopy = {
       { label: 'Home', href: '/en/' },
       { label: 'Resources', href: '/en/resources/' },
       { label: 'Projects', href: '#works' },
-      { label: 'Labs', href: '/labs/distillation/' },
+      { label: 'Labs', href: routePath('labs', 'en') },
     ],
     hero: {
       eyebrow: '',

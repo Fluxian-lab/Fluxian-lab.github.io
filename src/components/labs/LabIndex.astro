@@ -1,0 +1,321 @@
+---
+import SiliconEmbersLayout from '../../layouts/SiliconEmbersLayout.astro';
+import { labs } from '../../data/labs';
+import { alternatePath, getRoute, routePath, type SiteLang } from '../../lib/siteRoutes';
+import Plate from './Plate.astro';
+interface Props {
+  lang: SiteLang;
+}
+const { lang } = Astro.props;
+const title = getRoute('labs')[lang].h1;
+const zh = lang === 'zh';
+const intro = zh ? '先看设备结构，预测结果，再调参数验证。' : 'Predict, then test with 3D models. Labs are in Chinese.';
+const experiments = [
+  ['pump', '离心泵工作点', 'Pump curves'],
+  ['pipe', '管路阻力', 'Pipe friction'],
+  ['filtration', '恒压过滤', 'Filtration'],
+] as const;
+---
+
+<SiliconEmbersLayout
+  lang={lang}
+  title={title + ' | FLUXIAN-LAB'}
+  description={intro}
+  canonicalPath={routePath('labs', lang)}
+  alternatePath={alternatePath('labs', lang)}
+>
+  <div class="lab-index">
+    <div class="lab-title">
+      <h1>{title}</h1>
+      <p>{intro}</p>
+    </div>
+    <div class="plates">
+      {
+        labs.map((item, i) => (
+          <a
+            class="plate"
+            href={item.href}
+            aria-labelledby={item.id + '-name'}
+            aria-describedby={item.id + '-question'}
+          >
+            <span class="stamp" aria-hidden="true">
+              0{i + 1} / {item.tag}
+            </span>
+            <Plate equipment={item.id} />
+            <h2 id={item.id + '-name'}>{item[lang].title}</h2>
+            <p id={item.id + '-question'}>{item[lang].description}</p>
+            <span class="enter" aria-hidden="true">
+              <span>{zh ? '进入实验' : 'Open lab'}</span>
+              <span class="arrow">→</span>
+            </span>
+          </a>
+        ))
+      }
+    </div>
+    <nav class="shortcuts" aria-labelledby="lab-shortcuts">
+      <span id="lab-shortcuts">{zh ? '单元操作直达' : 'Open an experiment'}</span>
+      {
+        experiments.map(([id, chinese, english]) => (
+          <a href={labs[2].href + '?experiment=' + id}>{zh ? chinese : english}</a>
+        ))
+      }
+      <a class="lab-sheet" href="/labs/worksheet.html" target="_blank" rel="noopener noreferrer">
+        {zh ? '随堂记录 ↗' : 'Worksheet (ZH) ↗'}
+      </a>
+    </nav>
+  </div>
+</SiliconEmbersLayout>
+<style>
+  .lab-index {
+    margin: clamp(28px, 4.8vh, 64px) auto 3rem;
+    max-width: 1230px;
+  }
+  .lab-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
+    margin-bottom: clamp(24px, 3.5vh, 42px);
+  }
+  .lab-title h1 {
+    font-size: clamp(2rem, 4vw, 3.6rem);
+    line-height: 1.25;
+    letter-spacing: 0.025em;
+  }
+  .lab-index p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 33em;
+    text-wrap: pretty;
+  }
+  .lab-title p {
+    font-size: 1rem;
+  }
+  .plates {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-block: 1px solid var(--rule-fine);
+  }
+  .plate {
+    display: grid;
+    grid-template-rows: auto auto auto 1fr auto;
+    min-width: 0;
+    gap: 12px;
+    padding: 20px clamp(16px, 2.1vw, 36px) 24px;
+    text-decoration: none;
+    background: color-mix(in srgb, var(--bg) 43%, transparent);
+  }
+  .plate + .plate {
+    border-left: 1px solid var(--rule-fine);
+  }
+  .plate :global(.instrument) {
+    height: clamp(160px, min(20vw, 28vh), 252px);
+  }
+  .stamp {
+    color: var(--ember-strong);
+    font:
+      12px/1.5 'IBM Plex Mono',
+      monospace;
+    letter-spacing: 0.1em;
+  }
+  .plate h2 {
+    font-size: clamp(1.4rem, 2.05vw, 1.94rem);
+    line-height: 1.32;
+    text-wrap: balance;
+  }
+  .plate p {
+    font-size: 1rem;
+    text-wrap: balance;
+  }
+  .enter {
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    color: var(--ember-strong);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .arrow {
+    font-size: 1.2em;
+    line-height: 1;
+  }
+  .shortcuts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 clamp(16px, 2.4vw, 36px);
+    padding-block: 14px;
+    font-size: 0.96rem;
+  }
+  .shortcuts span {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .shortcuts a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink);
+    text-underline-offset: 5px;
+    text-decoration: underline 1px var(--rule-fine);
+  }
+  .shortcuts .lab-sheet {
+    color: var(--ember-strong);
+    text-decoration-color: currentColor;
+    margin-left: auto;
+    font-weight: 600;
+  }
+  .lab-index a:focus-visible {
+    outline: 2px solid var(--ember-strong);
+    outline-offset: 4px;
+  }
+  .lab-index .plate:focus-visible {
+    outline-offset: -3px;
+  }
+  .plate:is(:active, :focus-visible) {
+    background: var(--accent-soft);
+  }
+  .shortcuts a:is(:focus-visible, :active, :hover) {
+    color: var(--ember-strong);
+    text-decoration-color: currentColor;
+  }
+  @media (hover: hover) {
+    .plate:hover {
+      background: color-mix(in srgb, var(--ember-strong) 7%, var(--bg) 93%);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .plate {
+      transition: background-color 180ms ease;
+    }
+    .arrow {
+      transition: transform 180ms ease;
+    }
+    .plate:is(:hover, :focus-visible) .arrow {
+      transform: translateX(4px);
+    }
+  }
+  @media (min-width: 701px) {
+    .plates {
+      grid-template-rows: auto auto auto auto auto;
+    }
+    .plate {
+      grid-row: span 5;
+      grid-template-rows: subgrid;
+    }
+    .plate p {
+      margin-bottom: 6px;
+    }
+  }
+  @media (max-width: 960px) {
+    .lab-title h1 {
+      font-size: 2rem;
+    }
+    .lab-title p,
+    .plate p {
+      font-size: 0.93rem;
+    }
+    .plate {
+      gap: 9px;
+      padding: 16px;
+    }
+    .plate h2 {
+      font-size: 1.28rem;
+    }
+    .stamp {
+      letter-spacing: 0.04em;
+      font-size: 11px;
+    }
+  }
+  @media (max-width: 700px) {
+    .lab-index {
+      margin: 18px auto 1rem;
+    }
+    .lab-title {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .lab-title h1 {
+      font-size: clamp(1.52rem, 6.5vw, 2rem);
+    }
+    .plates {
+      grid-template-columns: 1fr;
+    }
+    .plate {
+      grid-template-columns: clamp(84px, 27vw, 152px) minmax(0, 1fr) 22px;
+      grid-template-rows: auto auto auto;
+      align-items: center;
+      padding: 14px 4px 14px 0;
+      gap: 4px clamp(6px, 2.5vw, 16px);
+    }
+    .plate :global(.instrument) {
+      grid-row: 1/4;
+      grid-column: 1;
+      height: auto;
+    }
+    .plate + .plate {
+      border: 0;
+      border-top: 1px solid var(--rule-fine);
+    }
+    .stamp,
+    .plate p {
+      grid-column: 2/-1;
+    }
+    .stamp {
+      font-size: 10px;
+    }
+    .plate h2 {
+      grid-column: 2;
+      font-size: 1.16rem;
+    }
+    .enter {
+      grid-column: 3;
+      grid-row: 2;
+      justify-self: end;
+    }
+    .enter span:first-child {
+      display: none;
+    }
+    .lab-title p,
+    .plate p {
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+    .shortcuts {
+      padding-block: 16px 0;
+      gap: 0 20px;
+      font-size: 0.93rem;
+    }
+    .shortcuts span {
+      width: 100%;
+    }
+    .shortcuts .lab-sheet {
+      margin-left: 0;
+    }
+  }
+  @media (max-width: 380px) {
+    .lab-title h1:lang(en) {
+      font-size: 6.5vw;
+    }
+    .shortcuts {
+      column-gap: 14px;
+      font-size: 0.88rem;
+    }
+    .plate {
+      padding-block: 12px;
+    }
+    .plate:lang(en) .stamp {
+      display: none;
+    }
+    .plate:lang(en) h2 {
+      font-size: 1.05rem;
+      grid-row: 2;
+    }
+    .plate:lang(en) p {
+      grid-row: 3;
+    }
+  }
+</style>
