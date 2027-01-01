@@ -171,6 +171,8 @@ async function run() {
       await $('.eq-example select').selectOption('1');
       const custom = await meters();
       await click('.eq-top button[title="曲线"]');
+      assert.doesNotMatch(await $('.eq-headline').innerText(), /false|true|null|undefined/);
+      assert.doesNotMatch(await $('.eq-basis').textContent(), /false|true|null|undefined/);
       const chart = $('.eq-board svg[role="slider"]');
       await chart.focus();
       await page.keyboard.press('Home');
@@ -304,6 +306,8 @@ async function run() {
     await click('.eq-question-head button');
     await click('[title=曲线]');
     await visible('.eq-board .lb-chart');
+    assert.doesNotMatch(await $('.eq-headline').innerText(), /false|true|null|undefined/);
+    assert.doesNotMatch(await $('.eq-basis').textContent(), /false|true|null|undefined/);
     await fits(320, 700);
     assert.equal(answers, 10);
     assert.deepEqual(errors, []);

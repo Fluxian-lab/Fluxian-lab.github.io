@@ -244,15 +244,12 @@ export function createLesson(desk, ctx) {
     const collapsed = !!viewer && !selected && !scene.charting && !observing;
     focusTools.hidden = !collapsed;
     headline.hidden = collapsed;
-    headline.replaceChildren(
-      el('strong', {}, title),
-      el('span', {}, text),
-      !!viewer && !scene.charting && releaseFocus,
-    );
+    headline.replaceChildren(el('strong', {}, title), el('span', {}, text));
+    if (viewer && !scene.charting) headline.append(releaseFocus);
     basisContent.replaceChildren(
       el('p', {}, lesson.concept),
       el('p', {}, lesson.note),
-      viewer ? el('p', {}, viewer.info.note) : null,
+      ...(viewer ? [el('p', {}, viewer.info.note)] : []),
       el('p', {}, '每条读数条的中线代表初始算例，固定读数后改作本次基准。满格对应基准的两倍，超过量程时请看数字。'),
       el('small', {}, ctx.titleText),
     );
