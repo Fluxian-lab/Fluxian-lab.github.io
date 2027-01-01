@@ -126,17 +126,19 @@
   }
   function flight(point, back, vt) {
     stop();
-    // A second navigation can interrupt native snapshots before their first frame.
-    // Handle that cancellation on this transition only. CSS makes reduced motion instant.
-    vt?.ready?.catch((error) => {
-      if (error.name !== 'AbortError') throw error;
-    });
-    if (!allowed()) return;
     const token = run;
-    origin(point, back);
     const finish = () => {
       if (run === token) stop();
     };
+    // Resizing between snapshots invalidates the animation even when the page
+    // swap succeeds. Release only this flight, never the next one. Keep other
+    // failures observable and let the router own updateCallbackDone.
+    vt?.ready?.catch((error) => {
+      if (error.name !== 'AbortError' && error.name !== 'InvalidStateError') throw error;
+      finish();
+    });
+    if (!allowed()) return;
+    origin(point, back);
     pending = setTimeout(finish, 1100);
     if (vt?.finished && document.startViewTransition) vt.finished.then(finish, finish);
     else {

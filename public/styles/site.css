@@ -80,7 +80,7 @@
   --muted: #afb0ab;
   --primary: #e6e1d7;
   --secondary: #b79562;
-  --accent: #c5a36e;
+  --accent: #b79562;
   --accent-soft: rgba(183, 149, 98, 0.1);
   --green: #789b91;
   --line: #34383a;
@@ -1571,7 +1571,11 @@ html[data-reading-size='large'] :is(.article-page .prose, .course-prose) {
    landscape orientation without changing its ordinary portrait alignment. */
 @media screen and (max-width: 900px) {
   :root {
-    --site-gutter: max(clamp(16px, 4vw, 28px), calc(env(safe-area-inset-left, 0px) + 8px), calc(env(safe-area-inset-right, 0px) + 8px));
+    --site-gutter: max(
+      clamp(16px, 4vw, 28px),
+      calc(env(safe-area-inset-left, 0px) + 8px),
+      calc(env(safe-area-inset-right, 0px) + 8px)
+    );
   }
 
   :is(.prose, .course-prose, .project-detail-content) :is(pre, .katex-display, .mermaid) {
