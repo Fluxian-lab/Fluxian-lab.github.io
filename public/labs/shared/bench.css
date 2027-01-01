@@ -3746,3 +3746,42 @@ body:has(.eq-classroom, .eq-tuning) .sa-shell > :is(.sa-nav, .sa-footer, .skip-l
     padding-inline: 4px;
   }
 }
+@media (max-width: 460px) {
+  .eq-desk .eq-bottom:has(.eq-close-view:not([hidden])) {
+    display: flex;
+    gap: 4px;
+  }
+  .eq-desk .eq-orient:has(.eq-close-view:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 0;
+  }
+  .eq-desk .eq-orient:has(.eq-close-view:not([hidden])) button {
+    min-width: 0;
+    padding-inline: 0;
+    font-size: 12px;
+  }
+  .eq-desk .eq-bottom:has(.eq-close-view:not([hidden])) .eq-speeds {
+    flex: 0 0 auto;
+  }
+}
+@media (min-width: 540px) and (max-width: 960px) and (orientation: landscape) and (max-height: 540px) {
+  .eq-desk:not(.eq-tuning, .eq-classroom) .eq-header .eq-views {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+    display: grid;
+  }
+  .eq-desk:not(.eq-tuning, .eq-classroom) .eq-views button {
+    min-height: 38px;
+    font-size: clamp(12px, 1.8vw, 14px);
+    padding-inline: 0;
+  }
+  .eq-desk:not(.eq-tuning, .eq-classroom) .eq-views button svg {
+    display: none;
+  }
+  .eq-desk:not(.eq-tuning, .eq-classroom) .eq-stage:not(.eq-projection, .eq-flat):not(:has(.eq-board:not([hidden]))) {
+    height: max(260px, calc(100svh - 52px));
+  }
+}

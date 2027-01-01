@@ -228,6 +228,90 @@ async function checkLessonFlow(page, slug) {
   assert.equal(await tag.getAttribute('aria-pressed'), 'false');
   await tag.tap();
   await layers.tap();
+  // At the narrowest width the extra close-up must stay reachable alongside
+  // playback. The material labels should return when the camera pulls back.
+  const beforeInspection = await values();
+  await nav.nth(5).tap();
+  await wait(page);
+  const plate = key('#lenses [data-view=plate]', '[data-angle=tag]');
+  await inReach(plate, slug + ' nameplate');
+  await plate.tap();
+  await wait(page);
+  assert.equal(await plate.getAttribute('aria-pressed'), 'true');
+  assert.match(
+    await plate.getAttribute('aria-label'),
+    tower ? /T-101/ : slug === 'unit-operations' ? /P-101/ : /E-101/,
+  );
+  if (tower) {
+    assert.ok((await first('#floor').boundingBox()).width >= 120, 'clipped tray selector');
+  } else assert.equal(await page.locator('.eq-pin:visible').count(), 0);
+  await plate.tap();
+  await wait(page);
+  assert.equal(await plate.getAttribute('aria-pressed'), 'false');
+  if (!tower) {
+    assert.ok(await page.locator('.eq-pin:visible').count());
+    const focus = first('[data-angle=detail]');
+    const canvas = first('.eq-world canvas');
+    for (const idx of slug === 'unit-operations' ? [2, 3, 4] : [2, 3]) {
+      await nav.nth(idx).tap();
+      await wait(page);
+      await inReach(focus, slug + ' close-up ' + idx);
+      const feature = await focus.innerText();
+      assert.equal(feature, (slug === 'unit-operations' ? ['隔舌', '端面', '钢球'] : ['窗口', '管口'])[idx - 2]);
+      await focus.tap();
+      await wait(page);
+      assert.equal(await focus.innerText(), '返回');
+      assert.equal(await first('.eq-flow').isVisible(), idx === 2, 'stale streamlines');
+      assert.ok((await page.locator('.eq-pin:visible').count()) >= 2);
+      if (idx === 3) {
+        const client = await page.context().newCDPSession(page);
+        const image = await canvas.screenshot();
+        const box = await canvas.boundingBox();
+        for (const [type, gap, pan] of [
+          ['touchStart', 36, 0],
+          ['touchMove', 48, 7],
+          ['touchMove', 62, 13],
+          ['touchEnd', 0, 0],
+        ]) {
+          const touchPoints = gap
+            ? [-1, 1].map((sign, id) => ({
+                id,
+                x: box.x + box.width / 2 + sign * gap + pan,
+                y: box.y + box.height * 0.52,
+              }))
+            : [];
+          await client.send('Input.dispatchTouchEvent', { type, touchPoints });
+        }
+        await client.detach();
+        await wait(page);
+        assert.equal(await page.evaluate(() => window.visualViewport.scale), 1, 'pinch zoomed the document');
+        assert.ok(!image.equals(await canvas.screenshot()), 'two-finger inspection did not move the camera');
+        assert.equal(await page.locator('.eq-parts [aria-pressed=true]').count(), 0, 'pinching selected a part');
+      }
+      await inReach(focus, slug + ' return from ' + feature);
+      await focus.tap();
+      await wait(page);
+      assert.equal(await focus.innerText(), feature, slug + ' return from ' + feature);
+      assert.equal(await focus.getAttribute('aria-pressed'), 'false');
+    }
+    await page.setViewportSize({ width: 844, height: 390 });
+    await wait(page);
+    await nav.nth(3).tap();
+    await wait(page);
+    await focus.tap();
+    await wait(page);
+    const rect = await canvas.boundingBox();
+    assert.ok(rect.y >= 0 && rect.y + rect.height <= 391, slug + ' cropped landscape detail');
+    await inReach(focus, slug + ' landscape return');
+    await focus.tap();
+    await wait(page);
+    assert.equal(await focus.getAttribute('aria-pressed'), 'false');
+    await page.setViewportSize({ width: 320, height: 640 });
+  }
+  await nav.first().tap();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await wait(page);
+  assert.deepEqual(await values(), beforeInspection, slug + ' close-up changed the lesson');
   await key('#toParams', '.eq-to-panel').tap();
   await wait(page);
   const canvas = key('#stage canvas', '.eq-world canvas');

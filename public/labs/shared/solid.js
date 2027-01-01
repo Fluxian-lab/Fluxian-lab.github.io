@@ -46,6 +46,29 @@ export class Solid {
       this.quad(pts[a], pts[b], pts[c], pts[d]);
     }
   }
+  // A separate etched face prevents the lettering from showing through
+  // the bracket or sliding over the curved shell as the observer moves.
+  nameplate(owner, center, width, text) {
+    const [x, y, z] = center,
+      w = width;
+    this.part(owner, '#425563', 0.41);
+    this.box([x, y, z - w * 0.018], [w * 1.018, w * 0.518, w * 0.034]);
+    this.part(owner, '#cad1d3', 0.56);
+    this.active.engraved = true;
+    const p = (i, j) => [x + i * w * 0.5, y + j * w * 0.25, z];
+    this.quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1));
+    this.part(owner, '#b5c0c7', 0.71);
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) {
+        const u = x + a * w * 0.465,
+          v = y + b * w * 0.214;
+        this.cylinder([u, v, z - w * 0.002], [u, v, z + w * 0.01], w * 0.014, 12);
+        this.part(owner, '#425563', 0.41);
+        this.box([u, v, z + w * 0.01], [w * 0.021, w * 0.0035, w * 0.001]);
+        this.part(owner, '#b5c0c7', 0.71);
+      }
+    this.tag = { center, width, text };
+  }
   cylinder(a, b, r, n = 32, hole = 0) {
     const axis = unit(sub(b, a));
     const u = unit(cross(axis, Math.abs(axis[1]) < 0.95 ? [0, 1, 0] : [0, 0, 1]));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Solid } from '../public/labs/shared/solid.js';
 import { pump } from '../public/labs/unit-operations/model.js';
-import { build, rotates } from '../public/labs/unit-operations/pump-geometry.js';
+import { build, liquid, rotates, speedRatio, relativeSpin } from '../public/labs/unit-operations/pump-geometry.js';
 import { scenes } from '../public/labs/unit-operations/scenes.js';
 
 const p = pump.defaults,
@@ -182,11 +182,13 @@ function indexMesh(solid) {
   const bins = new Map();
   for (const batch of solid.batches.values()) {
     const { position, name } = batch;
+    const rotor = rotates(batch),
+      ratio = speedRatio(batch);
     for (let i = 0; i < position.length; i += 9) {
       const a = position.slice(i, i + 3),
         b = position.slice(i + 3, i + 6),
         c = position.slice(i + 6, i + 9);
-      const face = { name, rotor: rotates(batch), a, e1: sub(b, a), e2: sub(c, a) };
+      const face = { name, rotor, ratio, a, e1: sub(b, a), e2: sub(c, a) };
       for (const key of cells(a, b, c)) {
         if (!bins.has(key)) bins.set(key, []);
         bins.get(key).push(face);
@@ -207,7 +209,19 @@ for (const cut of [true, false]) {
     const solid = new Solid();
     const info = build(solid, p, r, cut);
     const collide = indexMesh(solid);
-    for (const v of views.filter((v) => v.cut === cut)) {
+    const shots = views
+      .filter((v) => v.cut === cut)
+      .flatMap((v) => {
+        if (!v.detail) return [v];
+        const d = v.detail;
+        const zoom = (1790 * 2 * Math.tan((13 * Math.PI) / 180)) / d.height;
+        for (const line of d.dimensions) {
+          const distance = Math.hypot(...sub(line.a, line.b));
+          assert.ok(Math.abs(distance - Number(line.text.match(/[\d.]+/)[0])) < 1e-5, line.text);
+        }
+        return [v, { ...v, ...d, pose: [d.point, d.yaw, d.pitch, zoom], id: v.id + ' close-up' }];
+      });
+    for (const v of shots) {
       const hidden = new Set(v.hide);
       for (const part of hidden) assert.ok(info.parts[part]);
       if (v.focus) assert.ok(info.parts[v.focus] && !hidden.has(v.focus));
@@ -302,6 +316,93 @@ test('seal halves touch, the helical spring is continuous, and the balls have a 
     assert.ok(touch([x, 0, -25], [x, 0, -27], roller));
     assert.ok(touch([x, 0, -38], [x, 0, -39], roller));
   }
+});
+
+test('bearing races, cages and rolling elements retain distinct speeds and radial clearance', () => {
+  const g = new Solid();
+  build(g, p, r, true);
+  const touch = indexMesh(g);
+  const bearing = (rate) => (f) => f.name === '滚动轴承' && f.ratio === rate;
+  const cage = (1 - 12 / 64) / 2;
+  const balls = [...g.batches.values()].filter((b) => relativeSpin(b));
+  assert.equal(balls.length, 1);
+  const spin = relativeSpin(balls[0]) + cage;
+  assert.ok(Math.abs(cage * 32 + spin * 6) < 1e-10, 'no slip against the fixed outer race');
+  assert.ok(Math.abs(cage * 32 - spin * 6 - 26) < 1e-10, 'no slip against the rotating inner race');
+  const race = (f) => f.name === '滚动轴承' && (f.ratio === 0 || f.ratio === 1);
+  for (const x of [229, 358]) {
+    assert.ok(touch([x, 0, -45], [x, 0, -47], bearing(0)), 'fixed outer race');
+    assert.ok(touch([x, 0, -19], [x, 0, -21], bearing(1)), 'inner race on shaft');
+    assert.ok(touch([x + 5.8, 0, -32], [x + 6.1, 0, -32], bearing(cage)), 'orbiting ball');
+    assert.ok(touch([x + 6.1, 0, -32], [x + 6.5, 0, -32], bearing(cage)), 'cage flange');
+    // Pass a 12 mm spherical envelope through the grooved races at both
+    // the mesh vertices and the chord midpoints. Probe in each race frame.
+    for (let j = 0; j <= 16; j++) {
+      const a = (j * Math.PI) / 48;
+      for (let u = -5.875; u <= 5.875; u += 0.125) {
+        const radial = Math.sqrt(36 - u * u);
+        const at = (d) => [x + u, d * Math.sin(a), -d * Math.cos(a)];
+        assert.equal(touch(at(32 - radial), at(32 + radial), race), null);
+      }
+    }
+  }
+  assert.ok(touch([293, -31, 0], [293, -33, 0], (f) => f.name === '轴承托架' && f.ratio === 0));
+});
+
+test('suction wear ring clears the eye and the cutwater opens into a circular expanding nozzle', () => {
+  const g = new Solid();
+  build(g, p, r, false);
+  const touch = indexMesh(g);
+  for (let i = 0; i < 72; i++) {
+    const t = (i * Math.PI) / 36;
+    const at = (d) => [-52, d * Math.sin(t), -d * Math.cos(t)];
+    assert.ok(touch(at(46.8), at(47.1), (f) => f.name === '前后盖板'));
+    assert.equal(
+      touch(at(47.1), at(47.3), () => true),
+      null,
+    );
+    assert.ok(touch(at(47.3), at(47.6), (f) => f.name === '泵盖'));
+  }
+  for (const [y, radius] of [
+    [110, 26],
+    [175, 29.25],
+    [240, 32.5],
+  ]) {
+    for (let i = 0; i < 32; i++) {
+      const t = (i * Math.PI) / 16;
+      const at = (d) => [d * Math.sin(t), y, -197 + d * Math.cos(t)];
+      const outlet = (f) => f.name === '排出口';
+      assert.equal(touch(at(0), at(radius - 0.1), outlet), null);
+      assert.ok(touch(at(radius - 0.1), at(radius + 0.1), outlet));
+    }
+  }
+  // Probe each edge of the actual liquid triangles, including the diagonals
+  // of the curved strips next to the leading edges and the tongue.
+  const zones = new Set();
+  liquid((kind, zone, rotor, n, m, sample) => {
+    zones.add(zone);
+    assert.equal(kind, 'water');
+    assert.equal(rotor, zone === 'wheel');
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= m; j++) {
+        const a = sample(i / n, j / m).slice(0, 3);
+        assert.ok(point(a));
+        for (const [du, dv] of [
+          [0, 1],
+          [1, 0],
+          [1, 1],
+        ]) {
+          if (i + du > n || j + dv > m) continue;
+          const b = sample((i + du) / n, (j + dv) / m).slice(0, 3);
+          assert.equal(
+            touch(a, b, () => true),
+            null,
+            zone + ' liquid section intersects the wall between ' + a.join(',') + ' and ' + b.join(','),
+          );
+        }
+      }
+  });
+  assert.deepEqual(zones, new Set(['intake', 'wheel', 'scroll', 'discharge']));
 });
 
 test('both meshes fit the lightweight viewer and have no collapsed triangles', () => {

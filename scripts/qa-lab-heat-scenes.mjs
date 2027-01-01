@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { Solid } from '../public/labs/shared/solid.js';
 import { defaults, presets, solve } from '../public/labs/heat-exchanger/model.js';
-import { build, borePattern } from '../public/labs/heat-exchanger/exchanger-geometry.js';
+import { build, borePattern, liquid } from '../public/labs/heat-exchanger/exchanger-geometry.js';
 import { scenes, layout } from '../public/labs/heat-exchanger/scenes.js';
 
 const eps = 1e-7;
@@ -36,8 +36,8 @@ function intersects(g, part, axis, accept) {
     });
 }
 
-function inspectHardware(g, p, r, data) {
-  const { ro, lip, half, supportX } = layout(p, r);
+function inspectHardware(g, p, r, data, cut) {
+  const { ri, ro, lip, half, supportX, thick } = layout(p, r);
   const count = ro > 450 ? 28 : ro > 250 ? 20 : 16;
   const pitch = ro + 0.56 * lip,
     d = 0.16 * lip;
@@ -49,11 +49,25 @@ function inspectHardware(g, p, r, data) {
   for (const side of [-1, 1]) {
     const sheet = intersects(g, '固定管板', 0, (x) => x * side > 0);
     assert.equal(sheet(label.point[1], label.point[2]), false);
+    const end = half + thick + (side < 0 ? 1.52 : 1.04) * ri;
+    const atFace = (part, offset) =>
+      intersects(g, part, 0, (...xs) => xs.every((x) => Math.abs(x - side * offset) < eps));
+    const faces = [
+      atFace('法兰与紧固件', half + 1.11 * thick),
+      atFace('法兰与紧固件', end),
+      atFace('管箱与分程隔板', end + 0.11 * thick),
+    ];
     for (let i = 0; i < count; i++) {
       const angle = ((i + 0.5) * Math.PI * 2) / count;
       const at = (k) => sheet((pitch + k * d) * Math.cos(angle), (pitch + k * d) * Math.sin(angle));
       for (const k of [-1, 0, 1]) assert.equal(at(k), false, 'Stud cannot pass through tube sheet');
       for (const k of [-1.6, 1.6]) assert.equal(at(k), true, 'Missing tube sheet land outside stud hole');
+      if (cut && angle > 0.39 && angle < Math.PI - 0.39) continue;
+      for (const face of faces) {
+        const hit = (k) => face((pitch + k * d) * Math.cos(angle), (pitch + k * d) * Math.sin(angle));
+        for (const k of [-1, 0, 1]) assert.equal(hit(k), false, 'Blind stud hole in flange or cover');
+        for (const k of [-1.6, 1.6]) assert.equal(hit(k), true, 'Missing flange land');
+      }
     }
     for (const dx of [-1, 1])
       for (const dz of [-1, 1]) {
@@ -95,7 +109,29 @@ function openings(g, name) {
 function inspect(p, r, data) {
   const g = new Solid();
   const { parts } = build(g, p, r, true);
-  inspectHardware(g, p, r, data);
+  inspectHardware(g, p, r, data, true);
+  const full = new Solid();
+  build(full, p, r, false);
+  inspectHardware(full, p, r, data, false);
+  const bays = [];
+  liquid(
+    (kind, zone, rotor, rows, cols, sample) => {
+      for (let i = 0; i <= rows; i++)
+        for (let j = 0; j <= cols; j++) assert.ok(sample(i / rows, j / cols).every(Number.isFinite));
+      if (kind === 'hot') bays.push(sample);
+    },
+    p,
+    r,
+  );
+  assert.equal(bays.length, r.baffles + 1);
+  for (let i = 1; i < bays.length; i++) {
+    const edge = i % 2 ? 0 : 1;
+    const exit = bays[i - 1](edge, 1);
+    const entry = bays[i](edge, 0);
+    exit.forEach((v, j) => near(v, entry[j]));
+    assert.ok(bays[i](edge, 1)[3] > entry[3], 'Liquid should advance across baffle window');
+  }
+  assert.ok(bays.at(-1)(0, 1)[3] > bays.at(-1)(1, 1)[3], 'Last bay should drain down');
   const triangles = [...g.batches.values()].reduce((n, b) => n + b.position.length / 9, 0);
   assert.ok(triangles < 310000);
   if (p.tubes === 144 && r.baffles === 14) assert.ok(triangles < 55000);
@@ -244,6 +280,43 @@ function test(input, measure = true) {
     assert.ok(Math.abs(Math.hypot(...a.map((n, i) => n - b[i])) - Number(text.match(/[\d.]+/)[0])) <= 0.005 + eps);
   }
   assert.ok(views.every((v) => dimensions.some((d) => d.views.includes(v.id))));
+  for (const { detail, hide } of views.filter((v) => v.detail)) {
+    xyz(detail.point);
+    assert.ok(detail.height > 0 && detail.labels.length >= 2 && !hide.includes(detail.part));
+    for (const pin of detail.labels) {
+      xyz(pin.point);
+      assert.ok(pin.title && pin.value && !hide.includes(pin.part));
+    }
+    for (const { a, b, text } of detail.dimensions) {
+      xyz(a);
+      xyz(b);
+      assert.ok(
+        Math.abs(Math.hypot(...a.map((n, i) => n - b[i])) - Number(text.match(/[\d.]+/)[0])) <= 0.005 + eps,
+        text,
+      );
+    }
+    if (!detail.refine) continue;
+    const pattern = borePattern(p, r, detail.point);
+    const sides = r.points.map(pattern.refine);
+    assert.ok(sides.includes(48));
+    assert.ok(sides.filter((n) => n > pattern.sides).length <= 180, 'local tessellation must stay bounded');
+    if (p.tubes > 800) assert.ok(sides.includes(pattern.sides));
+    const pair = detail.dimensions.find((d) => d.text.startsWith('管心距'));
+    if (pair)
+      for (const [, y, z] of [pair.a, pair.b]) {
+        const t = r.points.find((t) => t.x === z && t.y === -y);
+        assert.ok(t && pattern.refine(t) === 48, 'close-up refers to an actual high-resolution tube');
+      }
+    if (measure && (p.tubes === 144 || p.tubes === 5000)) {
+      const g = new Solid();
+      build(g, p, r, true, pattern);
+      const batches = [...g.batches.values()];
+      const wall = batches.find((b) => b.name === '直管束' && b.metal === 0.14);
+      assert.equal(wall.position.length / 9, 2 * sides.reduce((sum, n) => sum + n, 0), 'one continuous bore per tube');
+      const total = batches.reduce((sum, b) => sum + b.position.length / 9, 0);
+      assert.ok(total < (p.tubes === 5000 ? 400000 : 155000), 'inspection mesh budget: ' + total);
+    }
+  }
   return data;
 }
 for (const { input } of presets) test(input);

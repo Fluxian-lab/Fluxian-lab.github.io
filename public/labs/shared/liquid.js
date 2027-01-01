@@ -11,27 +11,24 @@ const vertex = `
   }`;
 const fragment = `
   precision highp float;
-  uniform float moment,heat;
+  uniform float moment,heat,passage;
   varying vec2 uv;
   void main(){
-    // Several frequencies at nearby speeds give a moving band of reflected light.
-    // No bubbles: both models represent single-phase liquids in filled equipment.
-    vec2 p=uv;
-    float wave=sin(1.42*p.x+2.1*p.y-.7*moment);
-    float a=sin(2.8*p.x-2.3*moment+1.5*sin(4.1*p.y+.25*moment))*.45;
-    float b=sin(5.2*p.y+.52*wave+.24*sin(5.*p.x-2.*moment));
-    float c=sin(10.*p.y+wave+a+.3*sin(9.*p.x-3.*moment));
-    float glint=pow(max(0.,.48*b+.52*c),5.);
-    float veins=pow(1.-min(1.,abs(a+b+c*.32)),6.);
-    float ripple=sin(6.7*p.x+3.7*p.y-moment*3.2+.95*sin(2.9*p.y+moment));
-    float fleck=pow(max(0.,ripple*.54+.46*b),6.);
-    float shine=.15*veins+.29*glint+.44*fleck;
-    vec3 deep=mix(vec3(.005,.34,.47),vec3(.85,.24,.018),heat);
-    vec3 bright=mix(vec3(.19,.87,.93),vec3(1.,.71,.26),heat);
-    vec3 col=mix(deep,bright,.55+.15*b+.13*a+.12*c);
-    col+=vec3(.92,.96,1.)*shine;
-    float film=.34+.04*c+.06*b+shine;
-    gl_FragColor=vec4(col,clamp(film,.16,.72));
+    // The section is a filled passage. Modulate transmitted light along
+    // the station coordinate, keeping the metal and cut face legible.
+    float s=uv.x-.84*moment;
+    float edge=.24*sin(.73*s+uv.y*.56)+.15*sin(1.88*s-.49*uv.y);
+    float path=uv.y+edge;
+    float wake=.5+.5*sin(4.1*path+.7*sin(2.6*path-1.1*s));
+    float streak=.5+.5*sin(10.7*path+1.4*sin(1.6*uv.y-.78*s));
+    float glint=pow(wake*streak,3.)*(.53+.47*sin(2.27*s+uv.y));
+    float band=.5+.5*sin(s*1.39+.6*path+sin(.67*s+1.85*path));
+    vec3 deep=mix(vec3(.025,.31,.42),vec3(.78,.29,.036),heat);
+    vec3 tint=mix(vec3(.14,.77,.88),vec3(1.,.69,.24),heat);
+    vec3 col=mix(deep,tint,.3+.25*band+.19*wake+.11*streak);
+    col+=vec3(.81,.96,1.)*(.46*glint+.08*pow(wake,6.));
+    float film=.25+.09*band+.055*wake+.33*glint;
+    gl_FragColor=vec4(col,film*mix(1.,.7,passage));
   }`;
 
 export function liquidSection(gl, { Mesh, Geometry, Program }, scene) {
@@ -41,9 +38,10 @@ export function liquidSection(gl, { Mesh, Geometry, Program }, scene) {
     transparent: true,
     depthWrite: false,
     cullFace: false,
-    uniforms: { moment: { value: 0 }, heat: { value: 0 } },
+    uniforms: { moment: { value: 0 }, heat: { value: 0 }, passage: { value: 0 } },
   });
   const batches = new Map();
+  const phases = new Map();
   let time = 0;
   function patch(kind, zone, rotor, rows, cols, sample) {
     if (!batches.has(zone)) batches.set(zone, { kind, rotor, position: [], station: [] });
@@ -74,7 +72,8 @@ export function liquidSection(gl, { Mesh, Geometry, Program }, scene) {
       mesh.rotor = rotor;
       mesh.onBeforeRender(() => {
         program.uniforms.heat.value = kind === 'hot' ? 1 : 0;
-        program.uniforms.moment.value = time * mesh.rate;
+        program.uniforms.passage.value = zone === 'wheel' ? 1 : 0;
+        program.uniforms.moment.value = phases.get(zone) ?? 0;
       });
       mesh.setParent(scene);
     }
@@ -83,6 +82,12 @@ export function liquidSection(gl, { Mesh, Geometry, Program }, scene) {
   return {
     build,
     setTime(t) {
+      // Integrate station travel. Applying the latest speed retroactively
+      // would snap the liquid backwards when the student closes a valve.
+      if (t < time || !t) phases.clear();
+      const dt = Math.max(0, t - time);
+      for (const m of scene.children)
+        if (m.fluid && m.visible) phases.set(m.zone, (phases.get(m.zone) ?? 0) + dt * m.rate);
       time = t;
     },
     dispose() {

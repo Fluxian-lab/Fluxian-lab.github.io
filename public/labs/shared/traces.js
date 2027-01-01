@@ -61,7 +61,7 @@ function stroke(c, color, width, opacity) {
   c.globalAlpha = opacity;
   c.stroke();
 }
-function trail(c, project, path, t, index, scale, phase) {
+function trail(c, project, path, distance, index, scale, phase) {
   // The retained lower quarter of the shroud and volute is opaque. Rotate
   // vane paths into casing coordinates before checking this fixed cut plane.
   const locate =
@@ -81,7 +81,7 @@ function trail(c, project, path, t, index, scale, phase) {
   const heavy = path.primary;
   const speed = path.speed ?? 1;
   const step = path.rotor ? 2 : heavy ? 7 : 4;
-  const alpha = heavy ? 1 : 0.62;
+  const alpha = heavy ? 1 : 0.53;
   // Fade the full-length path into the metal. Short highlights show the local direction.
   c.beginPath();
   let start = true;
@@ -95,16 +95,16 @@ function trail(c, project, path, t, index, scale, phase) {
     else c.lineTo(...screen);
     start = false;
   }
-  stroke(c, body, width * 5, 0.14 * alpha);
-  stroke(c, light, width * 2.25, 0.37 * alpha);
+  stroke(c, body, width * 4.1, 0.21 * alpha);
+  stroke(c, light, width * 1.65, 0.43 * alpha);
   if (!speed) return;
   for (let k = 0; k < step; k++) {
-    const u = (k / step + t * speed * 0.156 + index * 0.173) % 1;
+    const u = (k / step + distance * 0.156 + index * 0.173) % 1;
     const length = (heavy ? 0.33 : 0.23) / step;
     const last = locate(pointAt(path, u));
     if (!last) continue;
     const [x, y] = last;
-    const head = width * (heavy ? 2.3 : 1.65);
+    const head = width * (heavy ? 2.45 : 1.32);
     const fade = clamp(Math.min(u, 1 - u) * 35, 0, 1);
     if (fade === 0) continue;
     let prior;
@@ -123,7 +123,7 @@ function trail(c, project, path, t, index, scale, phase) {
     stroke(c, body, head * 1.95, alpha * 0.3 * fade);
     stroke(c, light, head * 1.25, alpha * 0.85 * fade);
     stroke(c, shine, head * 0.35, alpha * 0.9 * fade);
-    c.globalAlpha = fade;
+    c.globalAlpha = fade * (heavy ? 1 : 0.74);
     c.fillStyle = shine;
     c.strokeStyle = body;
     c.lineWidth = width * 0.55;
@@ -149,43 +149,121 @@ function trail(c, project, path, t, index, scale, phase) {
   c.globalAlpha = 1;
 }
 
-function measure(c, w, h, dim, project, index, night) {
+// The fixed direction arrow and the index travelling with the wheel use
+// the same projection as the passages, including in an oblique view.
+function rotationCue(c, project, arc, w, h, night) {
+  const points = arc.map((p) => project(p));
+  if (points.some((p) => !p || p[0] < 8 || p[0] > w - 8 || p[1] < 8 || p[1] > h - 8)) return;
+  const [x, y] = points.at(-1),
+    [a, b] = points.at(-3);
+  if (Math.hypot(x - a, y - b) < 2) return;
+  const ink = night ? '#f5bd68' : '#955313';
+  const contrast = night ? '#102331' : '#f6f9fa';
+  c.save();
+  c.beginPath();
+  c.moveTo(...points[0]);
+  for (const p of points.slice(1)) c.lineTo(...p);
+  stroke(c, contrast, 4, 0.8);
+  stroke(c, ink, 1.9, 1);
+  c.translate(x, y);
+  c.rotate(Math.atan2(y - b, x - a));
+  c.beginPath();
+  c.moveTo(4, 0);
+  c.lineTo(-7, 4);
+  c.lineTo(-5, 0);
+  c.lineTo(-7, -4);
+  c.closePath();
+  stroke(c, contrast, 2, 1);
+  c.fillStyle = ink;
+  c.fill();
+  c.restore();
+  const index = project(arc[0], true);
+  if (!index) return;
+  c.beginPath();
+  c.arc(...index, 3.6, 0, tau);
+  stroke(c, contrast, 3, 1);
+  c.fillStyle = ink;
+  c.fill();
+}
+
+function measure(c, w, h, dim, project, index, night, captions) {
   const a = project(dim.a),
     b = project(dim.b);
   if (!a || !b) return;
   const dx = b[0] - a[0],
-    dy = b[1] - a[1];
-  const d = Math.hypot(dx, dy);
-  if (d < 8) return;
-  const nx = -dy / d,
-    ny = dx / d;
-  const sign = index % 2 ? -1 : 1;
-  const m = (Math.min(w, h) * 0.09 + (index % 3) * 9) * sign;
-  const pts = [a, b].map(([x, y]) => [clamp(x + nx * m, 10, w - 10), clamp(y + ny * m, 12, h - 12)]);
-  const tint = night ? '#f2c77d' : '#954910';
+    dy = b[1] - a[1],
+    length = Math.hypot(dx, dy);
+  if (length < 5 || [a, b].some(([x, y]) => x < 0 || x > w || y < 0 || y > h)) return;
+  const ux = dx / length,
+    uy = dy / length,
+    nx = -uy,
+    ny = ux;
+  const size = w < 540 ? 12 : w < 1050 ? 14 : 17;
+  const tint = night ? '#f6ce88' : '#804011';
+  const panel = night ? '#201d18' : '#fff9eb';
+  c.font = '500 ' + size + 'px "Microsoft YaHei", sans-serif';
+  const sw = c.measureText(dim.text).width + 14,
+    sh = size + 12;
+  const outside = length < Math.abs(ux) * sw + Math.abs(uy) * sh + 24;
+  const mx = (a[0] + b[0]) * 0.5,
+    my = (a[1] + b[1]) * 0.5;
+  const offset = Math.min(w, h) * 0.09 + index * 9;
+  let best;
+  // Keep the extension lines parallel. On a short dimension put the text
+  // outside the two arrows, using the side with enough free space.
+  for (const side of [1, -1]) {
+    const sign = index % 2 ? -side : side;
+    const ox = sign * nx * offset,
+      oy = sign * ny * offset;
+    const pts = [a, b].map(([x, y]) => [x + ox, y + oy]);
+    const cx = mx + ox,
+      cy = my + oy;
+    const over = pts.reduce((n, [x, y]) => n + Math.max(0, 8 - x, x - w + 8, 8 - y, y - h + 8), 0);
+    for (const run of outside ? [1, -1] : [0]) {
+      const shift = run * (length / 2 + 18 + (sw * Math.abs(ux) + sh * Math.abs(uy)) / 2);
+      const tx = cx + ux * shift,
+        ty = cy + uy * shift;
+      const x = clamp(tx, sw / 2 + 3, w - sw / 2 - 3),
+        y = clamp(ty, sh / 2 + 3, h - sh / 2 - 3);
+      const overlap = captions.some((p) => Math.abs(p.x - x) < (p.sw + sw) / 2 + 4 && Math.abs(p.y - y) < sh + 4);
+      const cost = over * 5 + Math.hypot(tx - x, ty - y) + (overlap ? 1000 : 0);
+      if (!best || cost < best.cost) best = { cost, pts, x, y, sign };
+    }
+  }
+  const { pts, x, y } = best;
+  captions.push({ x, y, sw });
   c.beginPath();
-  for (let i = 0; i < 2; i++) {
+  for (const i of [0, 1]) {
+    const [px, py] = pts[i],
+      arrow = (i ? -1 : 1) * (outside ? -1 : 1);
     c.moveTo(...[a, b][i]);
-    c.lineTo(...pts[i]);
-    const [x, y] = pts[i];
-    c.moveTo(x - 4 * nx, y - 4 * ny);
-    c.lineTo(x + 4 * nx, y + 4 * ny);
+    c.lineTo(px + best.sign * 4 * nx, py + best.sign * 4 * ny);
+    for (const s of [-1, 1]) {
+      c.moveTo(px, py);
+      c.lineTo(px + ux * 7 * arrow + s * nx * 2.6, py + uy * 7 * arrow + s * ny * 2.6);
+    }
   }
   c.moveTo(...pts[0]);
   c.lineTo(...pts[1]);
-  stroke(c, tint, 1.3, 0.98);
-  c.font = (w < 540 ? '11' : '13') + 'px "Microsoft YaHei", sans-serif';
-  const sw = c.measureText(dim.text).width + 14;
-  const x = clamp((pts[0][0] + pts[1][0]) / 2, sw / 2 + 2, w - 2 - sw / 2);
-  const y = clamp((pts[0][1] + pts[1][1]) / 2, 14, h - 14);
-  c.fillStyle = night ? '#201d18' : '#fff9eb';
-  c.fillRect(x - sw / 2, y - 12, sw, 24);
+  if (outside) {
+    for (const [i, [px, py]] of pts.entries()) {
+      c.moveTo(px, py);
+      const extend = i ? 12 : -12;
+      c.lineTo(px + extend * ux, py + extend * uy);
+    }
+    const start = pts[Number((x - pts[0][0]) * ux + (y - pts[0][1]) * uy > length / 2)];
+    c.moveTo(...start);
+    c.lineTo(x, y);
+  }
+  stroke(c, panel, 3.5, 0.78);
+  stroke(c, tint, 1.45, 1);
+  c.fillStyle = panel;
+  c.fillRect(x - sw / 2, y - sh / 2, sw, sh);
   c.fillStyle = tint;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillText(dim.text, x, y);
 }
-
 export function annotationLayer(host, pick) {
   const lines = layer(host, 'eq-flow');
   const guide = layer(host, 'eq-guide');
@@ -193,6 +271,9 @@ export function annotationLayer(host, pick) {
   host.append(labels);
   let pins = [],
     paths = [],
+    rotation,
+    travel = [],
+    lastTime = 0,
     dims = [],
     prevW = 0,
     prevH = 0,
@@ -200,12 +281,14 @@ export function annotationLayer(host, pick) {
     theme,
     wide;
   function set(data, view) {
-    wide = ['overview', 'tubes', 'supports'].includes(view.id);
+    wide = ['overview', 'tubes', 'supports', 'bearings', 'shell'].includes(view.id) && !view.point;
+    rotation = view.rotation;
     paths = data.flows
+      .map((f, slot) => ({ ...f, slot }))
       .filter((f) => view.flow?.includes(f.kind) && (!f.views || f.views.includes(view.id)))
       .map(tracePath)
       .filter((p) => p.length > 0);
-    dims = data.dimensions.filter((d) => !d.views || d.views.includes(view.id));
+    dims = view.dimensions ?? data.dimensions.filter((d) => !d.views || d.views.includes(view.id));
     pins = view.labels.map((l) => {
       // Only position() can reveal a label, after its anchor projects into the viewport.
       const pin = action(l.title, () => pick(l.part), { class: 'eq-pin', hidden: true });
@@ -285,19 +368,37 @@ export function annotationLayer(host, pick) {
     prevH = h;
     theme = night;
     const c = lines(w, h);
-    if (flags.flow) {
-      for (const [i, path] of paths.entries()) trail(c, project, path, t, i, clamp(w / 700, 0.68, 1.55), flags.angle);
+    // Hiding the compositor layer also covers a paused transition where
+    // a cleared CPU canvas would otherwise retain the last presented frame.
+    const flowing = !!(flags.flow && (paths.length || rotation));
+    c.canvas.style.visibility = flowing ? 'visible' : 'hidden';
+    if (!t || t < lastTime) travel = [];
+    const dt = Math.max(0, t - lastTime);
+    lastTime = t;
+    if (flowing) {
+      for (const [i, path] of paths.entries()) {
+        const k = path.slot;
+        travel[k] = (travel[k] ?? 0) + dt * (path.speed ?? 1);
+        trail(c, project, path, travel[k], i, clamp(w / 700, 0.74, 1.45), flags.angle);
+      }
+      if (rotation) rotationCue(c, project, rotation, w, h, night);
     }
     if (dirty || flags.spin) {
       const g = guide(w, h);
       labels.hidden = !flags.labels || flags.dimensions;
+      g.canvas.style.visibility = flags.labels || flags.dimensions ? 'visible' : 'hidden';
       if (flags.dimensions) {
-        dims.forEach((d, i) => measure(g, w, h, d, project, i, night));
+        const captions = [];
+        dims.forEach((d, i) => measure(g, w, h, d, project, i, night, captions));
       } else if (flags.labels) {
         if (dirty || !layout.length) layout = position(project, w, h);
         const color = night ? '#b7ceca' : '#326975';
         for (const row of layout) {
-          const pin = project(row.point, row.rotor || ['后弯叶片', '叶轮轮毂'].includes(row.part));
+          const pin = project(
+            row.point,
+            row.rate ?? (row.rotor || ['后弯叶片', '叶轮轮毂'].includes(row.part)),
+            row.repeat,
+          );
           if (!pin) continue;
           const [x, y] = pin;
           const sign = row.left ? 1 : -1;

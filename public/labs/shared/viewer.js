@@ -2,90 +2,8 @@ import { el } from './views.js';
 import { annotationLayer } from './traces.js';
 import { Solid } from './solid.js';
 import { liquidSection } from './liquid.js';
+import { equipmentSurface } from './surface.js';
 
-// A fixed studio light rig in camera space. Metal reflections use the current view direction.
-const vertex = `
-  attribute vec3 position, normal;
-  uniform mat4 projectionMatrix, modelViewMatrix;
-  uniform mat3 normalMatrix;
-  varying vec3 vNormal,vPosition,vLocal;
-  varying vec2 vCross;
-  void main(){
-    vec4 view=modelViewMatrix*vec4(position,1.);
-    vCross=vec2(position.z,-position.y);
-    vNormal=normalMatrix*normal;
-    vPosition=view.xyz;
-    vLocal=position;
-    gl_Position=projectionMatrix*view;
-  }`;
-const fragment = `
-  precision highp float;
-  varying vec3 vNormal,vPosition,vLocal;
-  uniform vec3 paint;
-  uniform float metal,selected,drillScale,finish,machined,bore,halfSpan;
-  uniform sampler2D holes;
-  varying vec2 vCross;
-  float beam(vec3 r,vec3 l,float gloss){return pow(max(dot(r,normalize(l)),0.),gloss);}
-  void main(){
-    if(drillScale>0. && texture2D(holes,vec2(.5)+drillScale*vCross).a>.5) discard;
-    vec3 n=normalize(vNormal);
-    vec3 v=normalize(-vPosition);
-    if(dot(n,v)<0.) n=-n;
-    vec3 r=reflect(-v,n);
-    // A broad horizon and three vertical light panels give brass and steel
-    // different reflections as the observer moves around the machine.
-    vec3 key=normalize(vec3(-.54,.82,.63));
-    float edge=pow(1.-clamp(dot(n,v),0.,1.),3.);
-    float radius=length(vCross);
-    float satin=clamp(metal*1.4,0.,1.);
-    float ceiling=smoothstep(-.44,.76,r.y);
-    float horizon=1.-smoothstep(.02,.27,abs(r.y+.17));
-    float topbox=smoothstep(.52,.72,r.y)*(1.-smoothstep(.8,.99,r.y));
-    float keyStrip=1.-smoothstep(.05,.29,abs(r.x+.34));
-    float fineStrip=1.-smoothstep(.01,.075,abs(r.x-.76));
-    float darkStrip=1.-smoothstep(.015,.2,abs(r.x-.26));
-    float light=smoothstep(-.87,.12,r.x);
-    vec3 ambient=mix(vec3(.55,.62,.7),vec3(1.1,1.08,1.02),ceiling);
-    float diffuse=.31+.53*max(dot(n,key),0.)+.13*n.y+.21*max(dot(n,vec3(.71,.22,.62)),0.);
-    vec3 c=paint*(diffuse+.105)*mix(vec3(1.),ambient,satin*.63);
-    c*=1.+satin*(.07*light-.33*horizon-.15*darkStrip+.05*keyStrip);
-    float soft=.2*beam(r,key,9.)+.35*beam(r,vec3(1.,.38,.08),24.)+.19*topbox;
-    float hard=.5*beam(r,key,78.)+.36*beam(r,vec3(.12,-.8,.48),38.);
-    float ribbon=(.24*keyStrip+.19*fineStrip)*(.31+.69*ceiling);
-    vec3 spec=mix(vec3(.91,.96,1.),paint,.37*satin);
-    c+=spec*(soft+hard+ribbon)*(.15+.91*satin);
-    c+=vec3(.036,.060,.075)*satin;
-    // Fine surface finish in object space; never white-noise animated.
-    vec3 q=fract(vLocal*.0973);
-    q+=dot(q,q.yzx+19.19);
-    float grain=fract((q.x+q.y)*q.z)-.5;
-    c+=grain*mix(.032,.016,satin);
-    if(machined==1.) {
-      // The tube bank is dimmer at its centre and next to the tube sheets.
-      float ambientTube=.55+.42*smoothstep(.28,.91,radius/bore);
-      float sheetShade=.68+.32*smoothstep(0.,.48,(halfSpan-abs(vLocal.x))/bore);
-      c*=ambientTube*sheetShade;
-      c=mix(c,vec3(.77,.81,.85)*dot(c,vec3(.32,.55,.13)),.2);
-    }else if(machined==2.) {
-      // Longitudinal highlights on the shaft and machined fasteners.
-      c*=.98+.025*sin(vLocal.x*.81)+.018*sin(vLocal.x*1.76);
-    }
-    if(finish==1.){
-      // Diagram hatching on the exposed casting wall, independent of zoom.
-      float stroke=smoothstep(.79,.99,cos((gl_FragCoord.x+gl_FragCoord.y)*.84));
-      c=mix(c,paint,.53)*(1.-.18*stroke);
-    }else if(finish>1.){
-      // Turned disks retain fine concentric tool marks. No texture download.
-      float ring=sin(radius*.43)*.019+sin(radius*.103)*.027;
-      c*=1.+ring+.08*light;
-      if(finish==3.)c*=mix(.66,1.17,smoothstep(35.,86.,radius))-.12*smoothstep(130.,146.,radius);
-    }
-    c+=edge*vec3(.14,.17,.19);
-    c=clamp(c,0.,1.);
-    if(selected>0.) c=mix(c,vec3(.93,.59,.17),.20)+.075;
-    if(selected<0.) c*=.64;
-    gl_FragColor=vec4(c,1.);
-  }`;
 const rgb = (color) =>
   color
     .slice(1)
@@ -97,17 +15,25 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 // Keep the same angular resolution as the actual swept tube walls.
 function drillMask(pattern) {
   const image = document.createElement('canvas');
-  const size = pattern.diameter > 600 ? 1024 : 512;
+  const size = pattern.refine ? 2048 : pattern.diameter > 600 ? 1024 : 512;
   image.width = image.height = size;
   const ctx = image.getContext('2d');
   const factor = size / pattern.diameter;
   ctx.setTransform(factor, 0, 0, factor, size / 2, size / 2);
-  const rim = Array.from({ length: pattern.sides }, (_, i) => {
-    const t = (2 * Math.PI * i) / pattern.sides;
-    return [pattern.radius * Math.sin(t), -pattern.radius * Math.cos(t)];
-  });
+  const rims = new Map();
   ctx.beginPath();
-  for (const { x, y } of pattern.points) {
+  for (const tube of pattern.points) {
+    const { x, y } = tube;
+    const sides = pattern.refine?.(tube) ?? pattern.sides;
+    if (!rims.has(sides))
+      rims.set(
+        sides,
+        Array.from({ length: sides }, (_, i) => {
+          const t = (2 * Math.PI * i) / sides;
+          return [pattern.radius * Math.sin(t), -pattern.radius * Math.cos(t)];
+        }),
+      );
+    const rim = rims.get(sides);
     ctx.moveTo(x + rim[0][0], y + rim[0][1]);
     for (let i = 1; i < rim.length; i++) ctx.lineTo(x + rim[i][0], y + rim[i][1]);
     ctx.closePath();
@@ -118,11 +44,12 @@ function drillMask(pattern) {
 
 export function createViewer(host, library, model, events) {
   let p, r;
-  const { Renderer, Geometry, Camera, Program, Mesh, Transform, Raycast, Vec3, Texture } = library;
+  const { Renderer, Geometry, Camera, Mesh, Transform, Raycast, Vec3, Texture } = library;
   const canvas = el('canvas', {
     tabindex: 0,
-    title: '拖动旋转 · 滚轮或双指缩放 · 点选部件',
-    'aria-label': '拖动或使用方向键旋转，双指、滚轮或加减键缩放，空格播放或暂停，点选部件查看说明',
+    title: '拖动旋转 · 滚轮定位缩放 · 双指或 Shift 拖动平移 · 点选部件',
+    'aria-label':
+      '拖动或方向键旋转，按住 Shift 平移，双指可平移和缩放，滚轮或加减键缩放，Home 复位，空格播放或暂停，点选部件查看说明',
   });
   if (
     !window.WebGLRenderingContext ||
@@ -145,23 +72,8 @@ export function createViewer(host, library, model, events) {
   const scene = new Transform(),
     camera = new Camera(gl, { near: 0.02, far: 40, fov: 26 }),
     ray = new Raycast();
-  const program = new Program(gl, {
-    vertex,
-    fragment,
-    cullFace: false,
-    uniforms: {
-      paint: { value: [1, 1, 1] },
-      metal: { value: 0 },
-      finish: { value: 0 },
-      machined: { value: 0 },
-      bore: { value: 1 },
-      halfSpan: { value: 1 },
-      selected: { value: 0 },
-      holes: { value: holes },
-      drillScale: { value: 0 },
-    },
-  });
-
+  const surface = equipmentSurface(renderer, library, holes);
+  const { program } = surface;
   const film = liquidSection(gl, library, scene);
   let lastFilm = -1;
   const overlay = annotationLayer(host, (name) => pick(name, false));
@@ -170,8 +82,12 @@ export function createViewer(host, library, model, events) {
     scale,
     info,
     data,
+    mainView,
+    detailed = false,
     view,
     cut,
+    tag,
+    readingTag = false,
     pattern,
     chosen = '',
     drag;
@@ -194,14 +110,18 @@ export function createViewer(host, library, model, events) {
     lost = true;
     release();
     gl.deleteTexture(holes.texture);
-    program.remove();
+    surface.dispose();
     film.dispose();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
   function rebuild() {
     release();
     const solid = new Solid();
-    info = model.build(solid, p, r, cut);
+    pattern = model.borePattern?.(p, r, view.refine ? view.point : undefined);
+    if (pattern) holes.image = drillMask(pattern);
+    info = model.build(solid, p, r, cut, pattern);
+    tag = solid.tag;
+    if (tag) surface.stamp(tag.text);
     floor.replaceChildren(...info.feet.map(() => el('i', {})));
     center = solid.min.map((n, i) => (n + solid.max[i]) * 0.5);
     span = solid.max.map((n, i) => n - solid.min[i]);
@@ -209,7 +129,7 @@ export function createViewer(host, library, model, events) {
     scene.position.set(...center.map((n) => -n * scale));
     scene.scale.set(scale, scale, scale);
     span = span.map((n) => n * scale);
-    for (const { position, normal, color, name, metal } of solid.batches.values()) {
+    for (const { position, normal, color, name, metal, engraved } of solid.batches.values()) {
       if (!position.length) continue;
       const geometry = new Geometry(gl, {
         position: { size: 3, data: new Float32Array(position) },
@@ -226,11 +146,20 @@ export function createViewer(host, library, model, events) {
               ? 2
               : 0;
       mesh.name = name;
+      mesh.engraved = engraved;
+      const print = engraved ? [tag.center[0], tag.center[1], tag.width] : [0, 0, 0];
       mesh.rotor = model.rotates?.({ name, color });
+      mesh.speedRatio = model.speedRatio?.({ name, color }) ?? (mesh.rotor ? 1 : 0);
+      const spin = model.relativeSpin?.({ name, color });
+      const mark = [0, 0];
       mesh.drilled = cut && pattern?.parts.includes(name);
       mesh.onBeforeRender(() => {
         program.uniforms.drillScale.value = mesh.drilled ? 1 / pattern.diameter : 0;
         program.uniforms.paint.value = paint;
+        mark[0] = spin && detailed && view.id === 'bearings' ? Math.cos(angle * spin) : 0;
+        mark[1] = spin && detailed && view.id === 'bearings' ? Math.sin(angle * spin) : 0;
+        program.uniforms.witness.value = mark;
+        program.uniforms.inscribed.value = print;
         program.uniforms.metal.value = metal;
         program.uniforms.finish.value = finish;
         program.uniforms.machined.value = name === '直管束' ? 1 : name === '泵轴' || name === '法兰与紧固件' ? 2 : 0;
@@ -282,20 +211,26 @@ export function createViewer(host, library, model, events) {
     dirty = true;
   }
   function setScene(i, override, keep = false, fly = true) {
+    const old = view;
     const preset = data.views[i] ?? data.views[0];
     const nextCut = override ?? preset.cut;
-    view = nextCut === preset.cut ? preset : data.views[nextCut ? 0 : data.views.length - 1];
-    if (nextCut !== cut || !info) {
+    mainView = nextCut === preset.cut ? preset : data.views[nextCut ? 0 : data.views.length - 1];
+    detailed = !!(keep && detailed && mainView.detail);
+    view = detailed ? { ...mainView, ...mainView.detail } : mainView;
+    if (nextCut !== cut || !info || !!pattern?.refine !== !!view.refine) {
       cut = nextCut;
       rebuild();
     }
     for (const m of scene.children) m.visible = !cut || !view.hide?.includes(m.name);
     if (!keep || zoom == null) {
+      readingTag = false;
       chosen = view.focus ?? '';
-      pose(view.pose, fly);
+      pose(mainPose(), fly);
+    } else if (readingTag && tag) frameTag(false);
+    else if (detailed && (old.height !== view.height || old.point.some((v, j) => v !== view.point[j]))) {
+      pose(detailPose(), false);
     }
-    const labels = cut === view.cut ? view.labels : data.views[cut ? 0 : data.views.length - 1].labels;
-    overlay.set(data, { ...view, labels });
+    overlay.set(data, view);
     dirty = true;
     events.draw();
   }
@@ -303,13 +238,16 @@ export function createViewer(host, library, model, events) {
     p = { ...input };
     r = result;
     data = model.scenes(p, r);
-    pattern = model.borePattern?.(p, r);
-    if (pattern) holes.image = drillMask(pattern);
     if (info && model.describe) info = model.describe(p, r, cut);
     else info = null;
     setScene(idx, override, keep, false);
   }
   function pick(name, focus = false) {
+    if (readingTag) {
+      events.orbit('home');
+      orient('home');
+      return;
+    }
     const n = chosen === name ? '' : name;
     if (focus && n) {
       if (!cut && info.internal.includes(n)) {
@@ -321,15 +259,55 @@ export function createViewer(host, library, model, events) {
       if (info.views[n]) pose(info.views[n], true);
     } else if (focus) {
       for (const m of scene.children) m.visible = !cut || !view.hide?.includes(m.name);
-      pose(view.pose, true);
+      pose(detailed ? detailPose() : mainPose(), true);
     }
     chosen = n;
     events.pick(n);
     dirty = true;
     events.draw();
   }
+  function distance(aspect) {
+    const [sx, sy, sz] = span;
+    const extent = Math.max(sy + 0.35 * sz, Math.hypot(sx, sz) / aspect);
+    return extent * 2.18 + 0.46;
+  }
+  function mainPose(aspect = host.clientWidth / Math.max(1, host.clientHeight)) {
+    if (!view.wideZoom) return view.pose;
+    const [point, azimuth, elevation, base] = view.pose;
+    return [point, azimuth, elevation, base + (view.wideZoom - base) * clamp((aspect - 1.42) / 0.8, 0, 1)];
+  }
+  function frameTag(fly) {
+    const aspect = host.clientWidth / Math.max(1, host.clientHeight);
+    const coverage = Math.min(1.2, 0.85 * aspect);
+    const d = (tag.width * scale * camera.projectionMatrix[5]) / (2 * Math.max(0.1, coverage));
+    pose([tag.center, 0, 0, distance(aspect) / d], fly);
+  }
+  function detailPose() {
+    const { point, yaw, pitch, height } = mainView.detail;
+    const aspect = host.clientWidth / Math.max(1, host.clientHeight);
+    const d = (height * scale * camera.projectionMatrix[5]) / (2 * Math.min(1, Math.max(0.1, aspect)));
+    return [point, yaw, pitch, distance(aspect) / d];
+  }
   function orient(which) {
-    const [point, azimuth, elevation, magnification] = view.pose;
+    if (which === 'detail' || which === 'home') {
+      detailed = which === 'detail' && !!mainView.detail;
+      view = detailed ? { ...mainView, ...mainView.detail } : mainView;
+      if (!!pattern?.refine !== !!view.refine) {
+        rebuild();
+        for (const m of scene.children) m.visible = !cut || !view.hide?.includes(m.name);
+      }
+      overlay.set(data, view);
+      dirty = true;
+    }
+    readingTag = which === 'tag' && !!tag;
+    if (readingTag) {
+      chosen = '';
+      frameTag(true);
+      events.pick('');
+      events.draw();
+      return;
+    }
+    const [point, azimuth, elevation, magnification] = detailed ? detailPose() : mainPose();
     const [y, x] = { front: [0, 0], end: [-Math.PI / 2, 0], top: [0, 1.553] }[which] ?? [azimuth, elevation];
     pose([point, y, x, magnification], true);
     if (which === 'home') {
@@ -342,24 +320,61 @@ export function createViewer(host, library, model, events) {
   }
   function rotate(dx, dy) {
     travel = null;
+    readingTag = false;
     yaw += dx;
     pitch = clamp(pitch + dy, -1.553, 1.553);
     events.orbit();
     dirty = true;
     events.draw();
   }
-  function magnify(k) {
+  function eyeDistance(aspect) {
+    return Math.max(readingTag || detailed ? 0.048 : 0.21, distance(aspect) / zoom);
+  }
+  // Preserve the point on the target plane under the cursor or finger
+  // midpoint. The eye follows the same pan, leaving the orbit axis there.
+  function magnify(k, from, to = from) {
+    if (!info) return;
     travel = null;
-    zoom = clamp(zoom * k, 0.54, 14);
+    const aspect = renderer.width / renderer.height;
+    const before = eyeDistance(aspect);
+    const stop = readingTag || detailed ? 0.048 : 0.21;
+    zoom = clamp(zoom * k, 0.54, distance(aspect) / stop);
+    if (from) {
+      const b = canvas.getBoundingClientRect();
+      const m = 2 / (b.height * camera.projectionMatrix[5]);
+      const after = eyeDistance(aspect);
+      const x = b.left + b.width * 0.5,
+        y = b.top + b.height * 0.5;
+      const dx = ((from.x - x) * before - (to.x - x) * after) * m;
+      const dy = ((y - from.y) * before - (y - to.y) * after) * m;
+      const uy = dy * Math.sin(pitch);
+      const offset = [
+        dx * Math.cos(yaw) - uy * Math.sin(yaw),
+        dy * Math.cos(pitch),
+        -dx * Math.sin(yaw) - uy * Math.cos(yaw),
+      ];
+      for (let i = 0; i < 3; i++) {
+        const limit = span[i] * 0.53;
+        target[i] = clamp(target[i] + offset[i], -limit, limit);
+      }
+    }
     dirty = true;
     events.draw();
   }
   // Screen coordinates are calculated from the exact matrix used for the rendered solids.
-  function project(point, rotor) {
+  function project(point, rotor, repeat) {
     const [a, b, d] = point;
     const x = (a - center[0]) * scale;
-    const y = ((rotor ? b * c - d * s : b) - center[1]) * scale;
-    const z = ((rotor ? b * s + d * c : d) - center[2]) * scale;
+    // For repeated elements label the visible one nearest the cut plane.
+    let phase = typeof rotor === 'number' ? rotor * angle : angle;
+    if (repeat) {
+      const pitch = (2 * Math.PI) / repeat;
+      phase -= pitch * Math.round(phase / pitch);
+    }
+    const aCos = typeof rotor === 'number' ? Math.cos(phase) : c;
+    const aSin = typeof rotor === 'number' ? Math.sin(phase) : s;
+    const y = ((rotor ? b * aCos - d * aSin : b) - center[1]) * scale;
+    const z = ((rotor ? b * aSin + d * aCos : d) - center[2]) * scale;
     const m = camera.projectionViewMatrix;
     const k = m[3] * x + m[7] * y + m[11] * z + m[15];
     if (k <= 0.018) return null;
@@ -368,29 +383,51 @@ export function createViewer(host, library, model, events) {
       (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / k) * renderer.height * 0.5,
     ];
   }
-  function render(time, phase, flags, force) {
+  // Use measured frame pacing rather than inferring GPU speed from the
+  // device name. Geometry, text and picking stay at CSS resolution.
+  let pressure = 0,
+    economical = false;
+  function render(time, phase, flags, force, interval) {
     const w = host.clientWidth,
       h = host.clientHeight;
     if (!w || !h || !info || lost) return;
     approach();
-    if (w !== renderer.width || h !== renderer.height) {
+    if (interval && !travel && !force) {
+      if (interval > 64) pressure = Math.max(0, pressure) + 1;
+      else if (interval < 38) pressure = Math.min(0, pressure) - 1;
+      else pressure = 0;
+      if (pressure >= 5 || pressure <= -120) {
+        economical = pressure > 0;
+        pressure = 0;
+      }
+    } else pressure = 0;
+    const light = !!(interval && economical && !readingTag);
+    const cap = Math.sqrt((light ? 680000 : 1750000) / (w * h));
+    const ratio = Math.max(light ? 0.66 : 0.8, Math.min(cap, Math.min(devicePixelRatio || 1, 2) * (light ? 0.78 : 1)));
+    const resized = w !== renderer.width || h !== renderer.height;
+    if (resized && view.wideZoom && !detailed) {
+      const prev = renderer.width / renderer.height;
+      if (!travel && Math.abs(zoom - mainPose(prev)[3]) < 0.001) zoom = mainPose()[3];
+      if (travel) travel.magnification = mainPose()[3];
+    }
+    if (resized || Math.abs(renderer.dpr - ratio) > 0.01) {
+      renderer.dpr = ratio;
       renderer.setSize(w, h);
+      if (resized && readingTag) frameTag(false);
+      else if (resized && detailed) pose(detailPose(), false);
       dirty = true;
     }
     if (dirty) {
       const aspect = w / h;
-      camera.perspective({ aspect });
-      const [sx, sy, sz] = span;
-      const extent = Math.max(sy + 0.35 * sz, Math.hypot(sx, sz) / aspect);
-      const d = Math.max(0.21, (extent * 2.18 + 0.46) / zoom);
+      const d = eyeDistance(aspect);
+      camera.perspective({ aspect, near: Math.max(0.02, d - 3.5) });
       camera.position
         .set(d * Math.sin(yaw) * Math.cos(pitch), d * Math.sin(pitch), d * Math.cos(yaw) * Math.cos(pitch))
         .add(target);
       camera.lookAt(target);
     }
-    const spin = !!model.rotates && angle !== phase;
+    const spin = !!model.rotates && !readingTag && angle !== phase;
     const showLiquid = !!(flags.liquid && cut && view.flow?.length);
-    if (showLiquid) film.setTime(time);
     for (const m of scene.children)
       if (m.fluid) {
         const allowed =
@@ -408,15 +445,26 @@ export function createViewer(host, library, model, events) {
         if (allowed)
           m.rate = (data.flows.find((f) => f.kind === m.fluid)?.speed ?? 1) * (m.zone === 'discharge' ? 1.51 : 1);
       }
+    film.setTime(time);
     // Freeze the subtle film on very large tube banks. The independent traces
     // stay live without redrawing hundreds of thousands of solid triangles.
-    if (spin || dirty || (showLiquid && (model.rotates || p.tubes <= 400) && lastFilm !== time)) {
+    if (
+      spin ||
+      dirty ||
+      (showLiquid &&
+        (model.rotates || p.tubes <= 400) &&
+        lastFilm !== time &&
+        (!light || !flags.flow || time - lastFilm >= 0.1))
+    ) {
       lastFilm = time;
       angle = phase;
       c = Math.cos(angle);
       s = Math.sin(angle);
-      for (const mesh of scene.children) if (mesh.rotor) mesh.rotation.x = angle;
-      renderer.render({ scene, camera });
+      for (const mesh of scene.children) {
+        const ratio = mesh.fluid ? Number(!!mesh.rotor) : mesh.speedRatio;
+        if (ratio) mesh.rotation.x = angle * ratio;
+      }
+      surface.render(scene, camera, scale, spin || dirty, light || p.tubes > 400);
     }
     if (dirty) {
       floor.hidden = pitch < 0.024 || !['overview', 'supports', 'circulation', 'assembly'].includes(view.id);
@@ -435,7 +483,21 @@ export function createViewer(host, library, model, events) {
           floor.children[i].style.clipPath = 'polygon(' + corners.map(([u, v]) => u + 'px ' + v + 'px').join(',') + ')';
         });
     }
-    overlay.draw(project, w, h, time, { ...flags, flow: flags.flow && cut, spin, angle }, dirty || force);
+    overlay.draw(
+      project,
+      w,
+      h,
+      time,
+      {
+        ...flags,
+        labels: flags.labels && !readingTag,
+        dimensions: flags.dimensions && !readingTag,
+        flow: flags.flow && cut,
+        spin,
+        angle,
+      },
+      dirty || force,
+    );
     dirty = false;
   }
   canvas.addEventListener('keydown', (e) => {
@@ -446,12 +508,12 @@ export function createViewer(host, library, model, events) {
     else if (key === 'Home') {
       events.orbit('home');
       orient('home');
-    } else if (key.startsWith('Arrow'))
-      rotate(
-        (key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0) * 0.15,
-        (key === 'ArrowUp' ? 1 : key === 'ArrowDown' ? -1 : 0) * 0.15,
-      );
-    else return;
+    } else if (key.startsWith('Arrow')) {
+      const x = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+      const y = key === 'ArrowUp' ? 1 : key === 'ArrowDown' ? -1 : 0;
+      if (e.shiftKey) magnify(1, { x: 0, y: 0 }, { x: 36 * x, y: -36 * y });
+      else rotate(x * 0.15, y * 0.15);
+    } else return;
     e.preventDefault();
   });
   canvas.addEventListener(
@@ -459,16 +521,18 @@ export function createViewer(host, library, model, events) {
     (e) => {
       if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
-      magnify(Math.exp(-e.deltaY * 0.001));
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1);
+      magnify(Math.exp(clamp(-delta * 0.001, -0.8, 0.8)), { x: e.clientX, y: e.clientY });
     },
     { passive: false },
   );
   const fingers = new Map();
-  const spanOfTouches = () => {
+  const pinch = () => {
     const [a, b] = fingers.values();
-    return Math.max(8, Math.hypot(a.x - b.x, a.y - b.y));
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)) };
   };
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
     if (e.pointerType === 'touch') {
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       canvas.setPointerCapture(e.pointerId);
@@ -479,14 +543,15 @@ export function createViewer(host, library, model, events) {
     }
     if (!e.isPrimary) return;
     canvas.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, y: e.clientY, distance: 0 };
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, distance: 0 };
   });
   canvas.addEventListener('pointermove', (e) => {
     if (fingers.has(e.pointerId)) {
-      const distance = fingers.size === 2 ? spanOfTouches() : 0;
+      const from = fingers.size === 2 && pinch();
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (distance) {
-        magnify(spanOfTouches() / distance);
+      if (from) {
+        const to = pinch();
+        magnify(to.span / from.span, from, to);
         return;
       }
     }
@@ -494,14 +559,17 @@ export function createViewer(host, library, model, events) {
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
     drag.distance += Math.hypot(dx, dy);
-    if (drag.distance > 4) rotate(-dx * 0.009, dy * 0.009);
+    if (drag.distance > 4) {
+      if (e.shiftKey) magnify(1, drag, { x: e.clientX, y: e.clientY });
+      else rotate(-dx * 0.009, dy * 0.009);
+    }
     drag.x = e.clientX;
     drag.y = e.clientY;
   });
   canvas.addEventListener('pointerup', (e) => {
     fingers.delete(e.pointerId);
     if (!drag || !e.isPrimary) return;
-    if (drag.distance <= 4) {
+    if (drag.distance <= 4 && !e.shiftKey) {
       const rect = canvas.getBoundingClientRect();
       ray.castMouse(camera, [
         (2 * (e.clientX - rect.left)) / rect.width - 1,
@@ -516,14 +584,19 @@ export function createViewer(host, library, model, events) {
         const [, y, z] = part.hit.localPoint;
         return !pattern.points.some((v) => (v.x - z) ** 2 + (v.y + y) ** 2 < pattern.radius ** 2);
       });
-      pick(visible?.name ?? '');
+      if (visible?.engraved && !readingTag) {
+        events.orbit('tag');
+        orient('tag');
+      } else pick(visible?.name ?? '');
     }
     drag = null;
   });
-  canvas.addEventListener('pointercancel', (e) => {
+  function cancel(e) {
     fingers.delete(e.pointerId);
-    drag = null;
-  });
+    if (drag?.id === e.pointerId) drag = null;
+  }
+  canvas.addEventListener('pointercancel', cancel);
+  canvas.addEventListener('lostpointercapture', cancel);
 
   canvas.addEventListener('webglcontextlost', () => {
     if (!lost) events.failed('图形设备中断，可刷新重试，工艺计算不受影响。');
@@ -550,6 +623,12 @@ export function createViewer(host, library, model, events) {
     },
     get cut() {
       return cut;
+    },
+    get tag() {
+      return tag;
+    },
+    get detailed() {
+      return detailed;
     },
     get chosen() {
       return chosen;

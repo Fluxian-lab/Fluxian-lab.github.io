@@ -2,6 +2,7 @@
 // the topology of a pump, not a drawing of a particular manufacturer's product.
 // https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/volute-casing-pump-1117514
 // https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/vane-1118440
+import { vane, shroud as shroudFace, thickness, lean } from './scenes.js';
 const pi = Math.PI;
 export { scenes } from './scenes.js';
 const turn = 2 * pi;
@@ -18,6 +19,8 @@ const brass = '#e3b86d';
 const steel = '#879daa';
 const iron = '#526a7a';
 const graphite = '#283640';
+const ballSteel = '#becdd2';
+const oil = '#ae6518';
 
 // Sectioned rotationally symmetrical shrouds stay in the viewing plane.
 // The impeller vanes, hub, key and moving seal parts turn with the shaft.
@@ -28,6 +31,20 @@ export function rotates({ name, color }) {
   );
 }
 
+// SKF, Spectrum Analysis, p. 18. Fixed outer race, radial contacts and
+// pure rolling: cage speed = (1 - ball diameter / pitch diameter) / 2.
+export function speedRatio(batch) {
+  if (batch.name !== '滚动轴承') return rotates(batch) ? 1 : 0;
+  if (batch.color === iron) return 1;
+  return [bronze, ballSteel].includes(batch.color) ? (1 - 12 / 64) / 2 : 0;
+}
+
+// A mark on the ball moves relative to its carrier. At the stationary
+// outer contact, the orbit velocity and the ball surface velocity cancel.
+export function relativeSpin(batch) {
+  return batch.name === '滚动轴承' && batch.color === ballSteel ? -(32 / 6 + 1) * speedRatio(batch) : 0;
+}
+
 function sideNormal(map, dx, dr, t) {
   const norm = Math.hypot(dx, dr) || 1;
   const r = dx / norm,
@@ -35,7 +52,7 @@ function sideNormal(map, dx, dr, t) {
   return map === outlet ? [r * sin(t), h, r * cos(t)] : [h, r * sin(t), -r * cos(t)];
 }
 
-function ring(g, name, color, profile, start, end, map = polar, count = 64, metal = 0.35) {
+function ring(g, name, color, profile, start, end, map = polar, count = 64, metal = 0.35, cutColor = section) {
   // Each profile station is [axis, bore, outside]. Include the two annular
   // ends and, for a cut body, the actual wall thickness on the cut planes.
   const n = Math.ceil((count * (end - start)) / turn);
@@ -46,22 +63,32 @@ function ring(g, name, color, profile, start, end, map = polar, count = 64, meta
       b = mix(start, end, (i + 1) / n);
     const atA = profile.map((p) => face(p, a)),
       atB = profile.map((p) => face(p, b));
-    for (let j = 1; j < profile.length; j++) {
-      for (const k of [0, 1]) {
-        const dx = profile[j][0] - profile[j - 1][0],
-          dr = profile[j][k + 1] - profile[j - 1][k + 1];
+    for (const k of [0, 1]) {
+      for (let j = 1; j < profile.length; j++) {
+        const before = j - 1;
+        // A groove on one wall doesn't subdivide the opposite cylinder.
+        while (
+          j + 1 < profile.length &&
+          profile[before][k + 1] === profile[j][k + 1] &&
+          profile[j][k + 1] === profile[j + 1][k + 1]
+        )
+          j++;
+        const dx = profile[j][0] - profile[before][0],
+          dr = profile[j][k + 1] - profile[before][k + 1];
         if (!dx && !dr) continue;
         const u = sideNormal(map, dx, dr, a),
           v = sideNormal(map, dx, dr, b);
-        g.quad(atA[j - 1][k], atA[j][k], atB[j][k], atB[j - 1][k], u, u, v, v);
+        g.quad(atA[before][k], atA[j][k], atB[j][k], atB[before][k], u, u, v, v);
       }
     }
     for (const j of [0, profile.length - 1]) g.quad(...atA[j], atB[j][1], atB[j][0]);
   }
   if (end - start >= turn - 1e-8) return;
-  g.part(name, end - start < pi / 2 ? color : section);
+  const cap = end - start < pi / 2 ? color : cutColor;
+  g.part(name, cap, cap === color ? metal : 0.35);
   for (const t of [start, end]) {
     for (let j = 1; j < profile.length; j++) {
+      if (profile[j - 1][0] === profile[j][0]) continue;
       const edge = face(profile[j], t);
       g.quad(...face(profile[j - 1], t), edge[1], edge[0]);
     }
@@ -70,15 +97,16 @@ function ring(g, name, color, profile, start, end, map = polar, count = 64, meta
 
 // A continuous helical wire. The local frame is perpendicular to the tangent
 // of the helix, so adjacent turns have a round, closed cross-section.
-function sealSpring(g) {
+function sealSpring(g, cut) {
   const radius = 27,
     wire = 2,
     pitch = 36 / (5 * turn),
     length = Math.hypot(pitch, radius);
-  const count = 160,
-    sides = 10;
+  const count = cut ? 160 : 100,
+    sides = cut ? 10 : 6;
   function station(j) {
     const t = (5 * turn * j) / count;
+    // End coils fit into annular recesses in the two thrust collars.
     const center = polar(50 + pitch * t, radius, t);
     const radial = [0, sin(t), -cos(t)];
     const binormal = [radius / length, (-pitch * cos(t)) / length, (-pitch * sin(t)) / length];
@@ -103,12 +131,36 @@ function sealSpring(g) {
   }
 }
 
+// Mill a flat-bottomed keyseat, then fit a parallel key. The central land
+// ends at the sides of the key rather than passing through its solid body.
+function keyedLand(g, left, right, radius, half, bottom, top) {
+  const split = Math.asin(half / radius),
+    shoulder = Math.sqrt(radius ** 2 - half ** 2);
+  g.part('泵轴', steel, 0.56);
+  g.lathe(
+    [
+      [left, radius],
+      [right, radius],
+    ],
+    40,
+    split,
+    turn - split,
+  );
+  for (const x of [left, right]) {
+    g.quad([x, bottom, -half], [x, bottom, half], [x, shoulder, half], [x, shoulder, -half]);
+    const point = (t) => [x, radius * cos(t), radius * sin(t)];
+    for (let j = 0; j < 4; j++) g.tri([x, shoulder, 0], point(((j - 2) * split) / 2), point(((j - 1) * split) / 2));
+  }
+  g.part('泵轴', iron, 0.72);
+  g.box([(left + right) / 2, (top + bottom) / 2, 0], [right - left, top - bottom, 2 * half]);
+}
+
 function drive(g, cut) {
   const shaft = '泵轴',
     seal = '机械密封',
     support = '轴承托架',
     bearing = '滚动轴承';
-  const a = cut ? 1.15 * pi : 0,
+  const a = cut ? 1.25 * pi : 0,
     b = cut ? 2.35 * pi : turn;
   // Turned shaft, reduced threaded nose, bearing lands and centre drills.
   g.part(shaft, steel, 0.56);
@@ -120,6 +172,11 @@ function drive(g, cut) {
       [-39, 11],
       [-20, 11],
       [-20, 15],
+    ],
+    36,
+  );
+  g.lathe(
+    [
       [20, 15],
       [20, 18],
       [150, 18],
@@ -132,6 +189,13 @@ function drive(g, cut) {
       [368, 19],
       [387, 19],
       [387, 16],
+      [410, 16],
+    ],
+    36,
+  );
+  g.lathe(
+    [
+      [458, 16],
       [465, 16],
       [467, 14],
       [467, 6],
@@ -142,18 +206,19 @@ function drive(g, cut) {
   );
   for (const x of [-36, 460])
     for (let i = 0; i < 36; i++) g.tri([x, 0, 0], polar(x, 3, (i * turn) / 36), polar(x, 3, ((i + 1) * turn) / 36));
-  g.part(shaft, iron, 0.72);
-  g.box([434, 16, 0], [48, 5, 9]);
-  g.lathe(
-    [
-      [-39, 11],
-      [-38.3, 11.7],
-      [-37.6, 11],
-      [-36.9, 11.7],
-      [-36.2, 11],
-    ],
-    24,
-  );
+  keyedLand(g, -20, 20, 15, 3, 11.5, 17.5);
+  keyedLand(g, 410, 458, 16, 4.5, 12, 18.5);
+  // Helical thread runout ahead of the locking nut.
+  const thread = (j) => {
+    const t = (j * turn) / 28,
+      x = -39 + (j * 1.2) / 28;
+    return [polar(x, 11, t), polar(x + 0.43, 11.65, t), polar(x + 0.86, 11, t)];
+  };
+  for (let j = 0; j < 49; j++) {
+    const l = thread(j),
+      h = thread(j + 1);
+    for (const i of [0, 1]) g.quad(l[i], h[i], h[i + 1], l[i + 1]);
+  }
   g.lathe(
     [
       [154, 20],
@@ -164,7 +229,28 @@ function drive(g, cut) {
     ],
     32,
   );
-  g.cylinder([368, 0, 0], [376, 0, 0], 26, 12, 19);
+  // Tab washer and a slotted locknut retain the outboard inner race.
+  g.cylinder([368, 0, 0], [370, 0, 0], 27, 32, 19);
+  g.cylinder([370, 0, 0], [379, 0, 0], 24, 32, 19);
+  for (let i = 0; i < 4; i++) {
+    const phase = (i * pi) / 2;
+    ring(
+      g,
+      shaft,
+      iron,
+      [
+        [370, 24, 27],
+        [378, 24, 27],
+        [379, 24, 26],
+      ],
+      phase + 0.11,
+      phase + pi / 2 - 0.11,
+      polar,
+      32,
+      0.72,
+    );
+  }
+  g.box([373, 25.5, 0], [6, 3, 4.8]);
   // Seal chamber, rotating sleeve, compression spring and mating ring faces.
   ring(
     g,
@@ -211,9 +297,14 @@ function drive(g, cut) {
   g.lathe(
     [
       [43, 22],
-      [43, 30],
-      [44, 31],
-      [50, 31],
+      [43, 34],
+      [44, 35],
+      [49, 35],
+      [50, 34],
+      [50, 29.4],
+      [48, 29.4],
+      [48, 24.6],
+      [50, 24.6],
       [50, 22],
       [43, 22],
     ],
@@ -222,15 +313,26 @@ function drive(g, cut) {
   g.lathe(
     [
       [86, 22],
-      [86, 33],
-      [88, 35],
+      [86, 24.6],
+      [88, 24.6],
+      [88, 29.4],
+      [86, 29.4],
+      [86, 34],
+      [87, 35],
       [91, 35],
       [91, 22],
       [86, 22],
     ],
     36,
   );
+  // Two axial drive pins outside the coil transmit torque, leaving the
+  // follower free to move axially. Opposed radial screws lock the collar.
+  for (const t of [pi / 2, 1.5 * pi]) {
+    g.cylinder(polar(50, 31.8, t), polar(86, 31.8, t), 2, 12);
+    g.cylinder(polar(46.5, 34.8, t), polar(46.5, 36.5, t), 3, 10, 1.6);
+  }
   g.part(seal, graphite, 0.21);
+  for (const t of [pi / 2, 1.5 * pi]) g.cylinder(polar(46.5, 34.9, t), polar(46.5, 36.1, t), 1.6, 6);
   g.lathe(
     [
       [91, 22],
@@ -238,36 +340,53 @@ function drive(g, cut) {
       [92, 34],
       [99.6, 34],
       [101, 32.6],
-      [101, 22],
+      [101, 25.5],
+      [100, 24.5],
+      [100, 22],
       [91, 22],
     ],
     40,
   );
-  // The stationary face contacts the carbon ring at x=101. The elastomer
-  // seals its OD against the gland. Keep both mating faces in the cutaway.
-  g.part(seal, '#d2cbb0', 0.14);
-  g.lathe(
+  // Section a narrow sector of the fixed seat and its elastomer to show
+  // the running face at x=101. Leave the carbon ring continuous: a sector
+  // removed from the rotating half would turn away from the cut plane.
+  const seatEnd = cut ? 3.03125 * pi : turn;
+  ring(
+    g,
+    seal,
+    '#d2cbb0',
     [
-      [101, 24],
-      [101, 33],
-      [102.5, 36],
-      [115, 36],
-      [115, 24],
-      [101, 24],
+      [101, 24, 33],
+      [102.5, 24, 36],
+      [114, 24, 36],
+      [115, 25, 35],
     ],
-    40,
+    a,
+    seatEnd,
+    polar,
+    cut ? 63 : 40,
+    0.14,
+    '#e8b670',
   );
-  g.part(seal, '#1f292f', 0.1);
-  g.lathe(
+  ring(
+    g,
+    seal,
+    '#1f292f',
     [
-      [105, 36],
-      [105.7, 38.4],
-      [108, 39],
-      [110.3, 38.4],
-      [111, 36],
-      [105, 36],
+      [105.05, 36, 36.18],
+      [105.7, 36, 38.1],
+      [106.5, 36, 38.8],
+      [108, 36, 39],
+      [109.5, 36, 38.8],
+      [110.3, 36, 38.1],
+      [110.95, 36, 36.18],
     ],
-    40,
+    a,
+    seatEnd,
+    polar,
+    cut ? 63 : 40,
+    0.1,
+    '#704333',
   );
   ring(
     g,
@@ -286,13 +405,14 @@ function drive(g, cut) {
     polar,
     36,
     0.56,
+    iron,
   );
   g.part(seal, bronze, 0.52);
-  sealSpring(g);
+  sealSpring(g, cut);
   g.part(seal, '#a0abb1', 0.55);
   for (let j = 0; j < 6; j++) {
     const t = ((j + 0.5) * turn) / 6;
-    if (cut && t > pi * 0.35 && t < pi * 1.15) continue;
+    if (cut && t > b - turn && t < a) continue;
     g.cylinder(polar(123, 51, t), polar(125, 51, t), 7, 12, 3);
     g.cylinder(polar(125, 51, t), polar(131, 51, t), 5.8, 6);
   }
@@ -300,7 +420,7 @@ function drive(g, cut) {
   // inspection openings around the exposed shaft and gland.
   for (let j = 0; j < 4; j++) {
     const mid = pi / 4 + (j * pi) / 2;
-    if (cut && mid > pi * 0.35 && mid < pi * 1.15) continue;
+    if (cut && mid > b - turn && mid <= a) continue;
     ring(
       g,
       support,
@@ -322,7 +442,7 @@ function drive(g, cut) {
     support,
     trim,
     [
-      [51, 67, 96],
+      [55, 67, 96],
       [64, 67, 96],
       [68, 67, 89],
     ],
@@ -331,6 +451,14 @@ function drive(g, cut) {
     polar,
     56,
   );
+  for (let j = 0; j < 4; j++) {
+    const t = (j * pi) / 2;
+    if (cut && t > b - turn && t < a) continue;
+    g.part(support, iron, 0.5);
+    g.cylinder(polar(68, 79, t), polar(70, 79, t), 9, 16);
+    g.part(support, steel, 0.66);
+    g.cylinder(polar(70, 79, t), polar(79, 79, t), 7.8, 6);
+  }
   ring(
     g,
     support,
@@ -354,7 +482,7 @@ function drive(g, cut) {
   );
   for (let i = 0; i < 8; i++) {
     const mid = ((i + 0.5) * turn) / 8;
-    if (cut && mid > pi * 0.35 && mid < pi * 1.15) continue;
+    if (cut && mid > b - turn && mid < a) continue;
     ring(
       g,
       support,
@@ -371,20 +499,27 @@ function drive(g, cut) {
       120,
     );
   }
+  // Oil drain boss at the low point beside the pedestal.
+  g.part(support, trim);
+  g.cylinder([237, -61, 0], [237, -74, 0], 11, 20);
+  g.part(support, steel, 0.66);
+  g.cylinder([237, -74, 0], [237, -81, 0], 9, 6);
   if (!cut) {
     // Top fill plug and oil-level window only on the intact carrier wall.
     g.part(support, trim);
     g.cylinder([288, 57, 0], [288, 69, 0], 16, 24);
-    g.part(support, iron, 0.55);
+    g.part(support, iron, 0.5);
     g.cylinder([288, 69, 0], [288, 72, 0], 14, 24);
-    g.part(support, steel, 0.56);
+    g.part(support, steel, 0.66);
     g.cylinder([288, 72, 0], [288, 80, 0], 12, 6);
+    g.cylinder([288, 80, 0], [288, 86, 0], 7, 12);
+    g.cylinder([288, 86, 0], [288, 89, 0], 12, 24);
     g.part(support, trim);
     g.cylinder([294, -32, 39], [294, -32, 65], 15, 28);
-    g.part(support, steel, 0.55);
+    g.part(support, steel, 0.66);
     g.cylinder([294, -32, 65], [294, -32, 69], 14, 28, 10);
     for (let i = 0; i < 28; i++) {
-      g.part(support, i < 14 ? '#304557' : '#da8737', 0.3);
+      g.part(support, i < 14 ? '#304557' : oil, 0.3);
       const rim = (t) => [294 + 10 * cos(t), -32 + 10 * sin(t), 67];
       g.tri([294, -32, 67], rim((i * turn) / 28), rim(((i + 1) * turn) / 28));
     }
@@ -410,6 +545,7 @@ function drive(g, cut) {
     [
       [389, 17, 70],
       [397, 17, 70],
+      [397, 17, 38],
       [403, 17, 32],
     ],
     a,
@@ -420,21 +556,43 @@ function drive(g, cut) {
   );
   for (let i = 0; i < 8; i++) {
     const t = ((i + 0.5) * turn) / 8;
-    if (cut && t > pi * 0.35 && t < pi * 1.15) continue;
+    if (cut && t > b - turn && t < a) continue;
     g.part(support, steel, 0.66);
     g.cylinder(polar(397, 56, t), polar(404, 56, t), 7, 6);
+  }
+  // Recessed sealing lips at each end of the oil-filled housing.
+  for (const [x, d, r] of [
+    [188, -1, 20],
+    [403, 1, 16],
+  ]) {
+    ring(
+      g,
+      support,
+      trim,
+      [
+        [0, r + 1, 30],
+        [2, r, 29],
+        [4, r, 26],
+        [5, r + 2, 25],
+      ].map(([u, i, o]) => [x + u * d, i, o]),
+      a,
+      b,
+      polar,
+      36,
+    );
   }
   // Two open ball-bearing sections. The races are cut, the rolling elements
   // remain in their pitch circle to make the load path visible.
   for (const x of [229, 358]) {
-    // Raceway shoulders locate the balls; a two-piece brass cage separates
-    // adjacent rolling elements without filling in the viewing windows.
+    // Keep the faceted groove outside the ball's swept envelope, even
+    // half-way between circumferential samples of the fixed outer race.
     const race = [
       [-10, 36],
       [-5, 36],
-      [-3, 37.5],
-      [0, 38.3],
-      [3, 37.5],
+      [-3.75, 37],
+      [-1.25, 38.1],
+      [1.25, 38.1],
+      [3.75, 37],
       [5, 36],
       [10, 36],
     ];
@@ -446,50 +604,128 @@ function drive(g, cut) {
       a,
       b,
       polar,
-      40,
+      48,
       0.56,
+      steel,
     );
     g.part(bearing, iron, 0.56);
-    g.lathe([[x - 10, 20], ...race.map(([u, r]) => [x + u, 64 - r]), [x + 10, 20], [x - 10, 20]], 40);
+    g.lathe([[x - 10, 20], ...race.map(([u, r]) => [x + u, 64 - r]), [x + 10, 20], [x - 10, 20]], 48);
     g.part(bearing, bronze, 0.46);
     for (const d of [-1, 1]) g.cylinder([x + d * 6.2, 0, 0], [x + d * 7.6, 0, 0], 33.5, 36, 30.5);
     for (let i = 0; i < 12; i++) {
       const t = ((i + 0.5) * turn) / 12;
       g.cylinder(polar(x - 6.2, 32, t), polar(x + 6.2, 32, t), 1.45, 6);
+      if (cut) {
+        for (const d of [-1, 1]) g.cylinder(polar(x + d * 7.6, 32, t), polar(x + d * 8.4, 32, t), 1.9, 6);
+      }
     }
-    g.part(bearing, '#becdd2', 0.64);
+    g.part(bearing, ballSteel, 0.64);
     for (let i = 0; i < 12; i++) {
       const [, y, z] = polar(x, 32, (turn * i) / 12);
+      const rows = cut ? 12 : 6,
+        sides = cut ? 20 : 8;
       function vertex(j, k) {
-        const a = (j * pi) / 8,
-          t = (k * turn) / 12;
-        const r = j === 0 || j === 8 ? 0 : sin(a);
+        const a = (j * pi) / rows,
+          t = (k * turn) / sides;
+        const r = j === 0 || j === rows ? 0 : sin(a);
         const normal = [-cos(a), r * cos(t), r * sin(t)];
         return [[x + 6 * normal[0], y + 6 * normal[1], z + 6 * normal[2]], normal];
       }
-      for (let j = 0; j < 8; j++)
-        for (let k = 0; k < 12; k++) {
+      for (let j = 0; j < rows; j++)
+        for (let k = 0; k < sides; k++) {
           const [a, u] = vertex(j, k),
             [b, v] = vertex(j + 1, k),
             [c, w] = vertex(j + 1, k + 1),
             [d, s] = vertex(j, k + 1);
-          if (j !== 7) g.tri(a, b, c, u, v, w);
+          if (j !== rows - 1) g.tri(a, b, c, u, v, w);
           if (j !== 0) g.tri(a, c, d, u, w, s);
         }
     }
+  }
+
+  // Retaining shoulders back the outer races. A bearing oil bath is at
+  // the centre of the lowest ball at rest (SKF, Selecting a suitable oil).
+  for (const [x, end] of [
+    [214, 219],
+    [368, 373],
+  ]) {
+    ring(
+      g,
+      support,
+      iron,
+      [
+        [x, 39, 46],
+        [end, 39, 46],
+      ],
+      a,
+      b,
+      polar,
+      36,
+      0.5,
+    );
+  }
+  if (cut) {
+    // Stop the oil section at the inward faces of the bearing cages.
+    // Clip it to the actual sloping bore, keeping the shaft above the oil.
+    let last;
+    for (const [x, bore] of [
+      [239, 46],
+      [249, 46],
+      [262, 49],
+      [324, 49],
+      [339, 46],
+      [348, 46],
+    ]) {
+      const z = Math.sqrt((bore - 0.15) ** 2 - 32 ** 2);
+      const row = [[x, -32, -z], [x, -32, 32], polar(x, bore, a)];
+      if (last) {
+        g.part(support, oil, 0.3);
+        g.quad(last[0], last[1], row[1], row[0]);
+        g.quad(last[1], last[2], row[2], row[1]);
+      }
+      last = row;
+    }
+  }
+}
+
+// Milled mounting pads with truncated corners and a bevel at the top.
+function pad(g, x, y, z, length, height, width, cut) {
+  function rim(level, offset) {
+    const l = length / 2 - offset,
+      w = width / 2 - offset;
+    return [
+      [l - cut, w],
+      [l, w - cut],
+      [l, cut - w],
+      [l - cut, -w],
+      [cut - l, -w],
+      [-l, cut - w],
+      [-l, w - cut],
+      [cut - l, w],
+    ].map(([dx, dz]) => [x + dx, y + level, z + dz]);
+  }
+  const floor = rim(0, 0),
+    edge = rim(height - 2, 0),
+    top = rim(height, 2);
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8;
+    g.tri([x, y, z], floor[i], floor[j]);
+    g.quad(floor[i], floor[j], edge[j], edge[i]);
+    g.quad(edge[i], edge[j], top[j], top[i]);
+    g.tri([x, y + height, z], top[i], top[j]);
   }
 }
 
 function base(g) {
   const foot = '泵脚与底座';
   g.part(foot, graphite, 0.42);
-  g.box([161, -263, 0], [540, 24, 387]);
-  g.box([161, -277, 0], [550, 8, 397]);
+  pad(g, 161, -275, 0, 540, 24, 387, 10);
+  pad(g, 161, -281, 0, 550, 6, 397, 10);
   for (const side of [-1, 1]) {
     g.part(foot, iron);
     g.box([161, -263, side * 193.5], [528, 5, 2]);
     g.part(foot, trim);
-    g.box([2, -241, side * 127], [143, 20, 106]);
+    pad(g, 2, -251, side * 127, 143, 20, 106, 12);
     const contact = side > 0 ? -167 : -182;
     const footWidth = 42;
     for (let j = 0; j < 6; j++) {
@@ -511,12 +747,30 @@ function base(g) {
       if (j === 5) g.quad(...right);
       for (let i = 0; i < 4; i++) g.quad(left[i], right[i], right[(i + 1) % 4], left[(i + 1) % 4]);
     }
-    g.box([294, -241, side * 64], [119, 20, 95]);
-    g.box([294, -147, side * 39], [53, 168, 15]);
+    pad(g, 294, -251, side * 64, 119, 20, 95, 12);
+    // Cast saddle spreading toward the feet, with a central opening.
+    const sectionAt = (y, z, w) =>
+      [
+        [-w, -9],
+        [w, -9],
+        [w, 9],
+        [-w, 9],
+      ].map(([dx, dz]) => [294 + dx, y, side * (z + dz)]);
+    let cap = sectionAt(-83, 31, 30);
+    g.quad(...cap);
+    for (const next of [
+      sectionAt(-94, 32, 25),
+      sectionAt(-204, 58, 25),
+      sectionAt(-222, 62, 32),
+      sectionAt(-231, 63, 38),
+    ]) {
+      for (let j = 0; j < 4; j++) g.quad(cap[j], next[j], next[(j + 1) % 4], cap[(j + 1) % 4]);
+      cap = next;
+    }
     // Gussets carry the bearing pedestal and casing into the machined feet.
     for (const [x, y, z, w, h] of [
       [2, contact, 130, 48, 20],
-      [294, -67, 39, 43, 24],
+      [294, -83, 31, 46, 12],
     ]) {
       g.part(foot, enamel);
       for (const d of [-1, 1]) {
@@ -535,44 +789,78 @@ function base(g) {
     for (const x of [-48, 52, 254, 334]) {
       const z = side * (x < 100 ? 162 : 90);
       g.part(foot, iron, 0.65);
-      g.cylinder([x, -231, z], [x, -227, z], 14, 16, 7);
+      g.cylinder([x, -231, z], [x, -227, z], 14, 16);
       g.part(foot, steel, 0.69);
       g.cylinder([x, -227, z], [x, -215, z], 11, 6);
       g.cylinder([x, -215, z], [x, -211, z], 6, 12);
     }
   }
   g.part(foot, trim);
-  g.box([294, -69, 0], [70, 28, 92]);
+  pad(g, 294, -83, 0, 70, 28, 92, 5);
+  // Bottom drain, sealing washer and removable plug clear the soleplate.
+  g.part('渐扩蜗壳', enamel);
+  g.cylinder([0, -218, -10], [0, -232, -10], 15, 24);
+  g.part('渐扩蜗壳', steel, 0.64);
+  g.cylinder([0, -232, -10], [0, -234, -10], 13, 20);
+  g.cylinder([0, -234, -10], [0, -244, -10], 11, 6);
 }
 
-const shroudFace = (r) => -6 - 19 * ((145 - r) / 98) ** 2;
-const bladeAngle = (r, i) => (turn * i) / 6 - 1.58 * Math.log(r / 47);
 const scrollRadius = (t) => 153 + (64 * t) / turn;
+const blend = (x) => {
+  const u = Math.max(0, Math.min(1, x));
+  return u * u * (3 - 2 * u);
+};
+// Round both sides of the cutwater, keeping a solid tongue even just
+// above its tip. The far wall of the scroll is unchanged.
+const nose = (y) => 2.6 * Math.sqrt(1 - Math.exp(-y / 1.8)) * Math.exp(-((y / 31) ** 2));
+const wetRadius = (t) => scrollRadius(t) - nose(165 * t);
+// Reduce the asymmetric outlet to a round throat, then recover area in
+// a shallow diffuser. The liquid section uses the same wall coordinates.
+const diffuserRadius = (y) => 26 + 6.5 * blend((y - 110) / 130);
+const transition = (y) => blend(y / 110);
+const dischargeEdge = (y, side) =>
+  mix(-197 + side * 32 - (side > 0 ? nose(y) : 0), -197 + side * diffuserRadius(y), transition(y));
 // Section planes follow the bore, rotating vane passages and stationary scroll.
 // This is a visual aid; the pump curve determines discharge, not the surface shader.
 export function liquid(patch) {
+  // Clip the suction section around the shaft nose, locking nut and
+  // widening hub. End below the leading edges at any steering angle.
+  const eye = [
+    [-201, 0, 39.8],
+    [-150, 0, 39.8],
+    [-81, 0, 41.8],
+    [-57, 0, 41.8],
+    [-54, 0, 43.8],
+    [-42, 0, 43.8],
+    [-40.5, 12.5, 43.8],
+    [-36.5, 18.5, 43.8],
+    [-24, 21.5, 43.8],
+    [-19, 21.5, 46.8],
+    [-9, 22, 46.8],
+  ];
   for (const t of [pi * 1.25, pi * 1.75]) {
-    patch('water', 'intake', false, 1, 1, (u, v) => {
-      const x = -201 + 143 * u;
-      return [...polar(x, 40 * v, t), x / 21, v * 2.8];
+    patch('water', 'intake', false, eye.length - 1, 1, (u, v) => {
+      const [x, inside, outside] = eye[Math.round(u * (eye.length - 1))];
+      return [...polar(x, mix(inside, outside, v), t), x / 21, v * 2.8];
     });
   }
   for (let i = 0; i < 6; i++)
     patch('water', 'wheel', true, 36, 7, (u, v) => {
       const r = 47.2 + 97.6 * u;
-      const t = bladeAngle(r, i) + 4.9 / r + v * (turn / 6 - 9.8 / r);
-      return [...polar(shroudFace(r) + 2, r, t), u * 8, v * 5];
+      const x = shroudFace(r) + 2,
+        shoulder = 5.4 * Math.max(0.9, thickness(r));
+      const t = vane(i, r) + (lean(r, x) + shoulder) / r + v * (turn / 6 - (2 * shoulder) / r);
+      return [...polar(x, r, t), u * 8, v * 5];
     });
-  patch('water', 'scroll', false, 100, 1, (u, v) => {
-    const t = u * turn;
-    const h = scrollRadius(t) + 11.8;
-    return [...polar(0, 147 + (h - 147) * v, t), u * 48, v * 4];
+  patch('water', 'scroll', false, 128, 1, (u, v) => {
+    const t = u * u * turn;
+    // Reserve the sagitta of the straight wall facets between stations.
+    const h = wetRadius(t) + 11.45;
+    return [...polar(0, 147 + (h - 147) * v, t), (t / turn) * 48, v * 4];
   });
-  patch('water', 'discharge', false, 28, 1, (u, v) => {
-    const y = u * 296,
-      k = Math.min(1, y / 200),
-      w = k * k * (3 - 2 * k);
-    return [0, y, -165 + 0.5 * w - v * (64 + w), y / 25, v * 4];
+  patch('water', 'discharge', false, 48, 1, (u, v) => {
+    const y = u * u * 296;
+    return [0, y, mix(dischargeEdge(y, 1) - 0.38, dischargeEdge(y, -1) + 0.38, v), y / 25, v * 4];
   });
 }
 
@@ -584,6 +872,20 @@ export function build(g, p, r, cut) {
   suctionAndCovers(g, cut, keep, stop);
   drive(g, cut);
   base(g);
+  if (!cut) {
+    // Short folded bracket between the pump and bearing pedestal.
+    const owner = '泵脚与底座';
+    g.part(owner, iron, 0.52);
+    g.box([154, -249.5, 124], [110, 3, 26]);
+    g.box([154, -218, 135], [110, 62, 3]);
+    g.nameplate(owner, [154, -218, 140], 104, [
+      'P-101',
+      '卧式离心泵',
+      ['进口内径', '80 mm', '出口内径', '65 mm'],
+      ['叶轮外径', '290 mm', '叶片数', '6 片'],
+      ['级数', '单级', '吸入方式', '单吸'],
+    ]);
+  }
   return describe(p, r, cut);
 }
 
@@ -592,15 +894,15 @@ export function describe(p, r, cut) {
     吸入口: `液体沿泵轴方向进入叶轮中心。当前每台泵通过 ${r.perPumpFlow.toFixed(2)} m³/h。`,
     后弯叶片: `六片叶片在 ${p.speed} r/min 下随轴转动，把机械能传给液体。叶片出口向旋转方向的后方弯曲。`,
     前后盖板: '两片盖板围成闭式叶轮流道。靠吸入口的前盖板带有入口环，后盖板连接轮毂。',
-    叶轮轮毂: '轮毂将泵轴扭矩传给叶轮，轴端螺母保持叶轮的轴向位置。',
+    叶轮轮毂: '轮毂局部剖开，露出传递转矩的平键。轴端螺母和垫圈将叶轮压在轴肩上。',
     渐扩蜗壳: '叶轮外缘沿周向不断排出液体。蜗壳截面沿收集方向增大，引导液体汇入排出口。',
     隔舌: '隔舌位于小截面起点与排出段之间，分隔刚离开叶轮的液流与已经汇集的液流。',
-    排出口: `液体在蜗壳末端转入切向排出管。当前单泵扬程 ${r.perPumpHead.toFixed(2)} m，表示单位重量液体获得的机械能。`,
-    泵盖: '前侧连接吸入短管，后侧可拆泵盖和密封腔隔开过流部件与轴承。',
+    排出口: `液体从 52 mm 喉部进入扩散段，到达 65 mm 管口时平均流速降低。当前单泵扬程为 ${r.perPumpHead.toFixed(2)} m。`,
+    泵盖: '本例的吸入盖与后盖均可拆。吸入盖内的口环与叶轮入口留有小间隙，限制高压液体回流。后盖连接密封腔。',
     泵轴: '电机经联轴器和轴端平键传递转矩，泵轴带动悬臂端的叶轮。',
-    机械密封: '压紧弹簧推动深色动环贴合浅色静环。静环外侧的密封圈封住静环与压盖之间的间隙。',
-    滚动轴承: '钢球沿内外圈滚道承载，黄铜保持架让相邻钢球保持间距。两处轴承共同支承悬臂转子。',
-    轴承托架: '托架把轴承载荷传给支承结构。整机侧面的圆窗用于观察润滑油位，顶部设加油口。',
+    机械密封: '传动销带动动环转动，弹簧将深色动环压向浅色静环。静环外侧的密封圈封住它与压盖之间的间隙。',
+    滚动轴承: '两处轴承支承悬臂转子。黄铜保持架隔开钢球。图中用外圈固定、无滑动的几何关系演示公转，不显示钢球自转。',
+    轴承托架: '托架把轴承载荷传给支座。本例采用油浴润滑。停机时，油位视窗中心与最低处的钢球中心等高。',
     泵脚与底座: '泵脚以螺栓固定在公共底座上，承担泵体自重和运转时的载荷。',
   };
   // Position the eye over the two distinct openings: from -X into the
@@ -639,7 +941,6 @@ function impeller(g, start, stop) {
     hub = '叶轮轮毂';
   const stations = 32;
   const front = shroudFace;
-  const phase = bladeAngle;
   // The front shroud follows the decreasing channel width. Strip away
   // only the near side in section so the rear disk remains behind the vanes.
   const frontPath = [
@@ -654,8 +955,8 @@ function impeller(g, start, stop) {
   ]) {
     frontPath.push([r, front(r) - 5 - fillet, front(r)]);
   }
-  for (let j = 0; j <= 12; j++) {
-    const r = mix(57, 145, j / 12);
+  for (let j = 0; j <= 9; j++) {
+    const r = mix(57, 145, j / 9);
     frontPath.push([r, front(r) - 5, front(r)]);
   }
   function disk(path, from, to, color) {
@@ -705,7 +1006,7 @@ function impeller(g, start, stop) {
   disk(frontPath, start, stop, bronze);
   disk(
     [
-      [25, 8, 19],
+      [35, 8, 17.5],
       [45, 8, 16],
       [145, 8, 14],
     ],
@@ -720,26 +1021,29 @@ function impeller(g, start, stop) {
     // use independent normals on each side of the machined edges.
     const rim = (r) => {
       const x = front(r),
-        phi = phase(r, i),
+        phi = vane(i, r),
         slope = (38 * (145 - r)) / 98 ** 2;
       const profile = [
         [x - 0.15, -3.2, slope],
         [x + 1, -4.8, slope],
         [6.8, -4.8, 0],
-        [8.3, -6.4, 0],
-        [8.3, 6.4, 0],
+        [8, -7, 0],
+        [8, 7, 0],
         [6.8, 4.8, 0],
         [x + 1, 4.8, slope],
         [x - 0.15, 3.2, slope],
-      ];
+      ].map(([u, s, dr]) => {
+        const offset = (h) => s * thickness(r + h) + lean(r + h, u + dr * h);
+        return [u, offset(0), dr, (offset(0.001) - offset(-0.001)) / 0.002];
+      });
       const pts = profile.map(([u, s]) => polar(u, r, phi + s / r));
       const normals = profile.map(([u, s], k) => {
         const next = profile[(k + 1) % 8],
           dx = next[0] - u,
           ds = next[1] - s;
-        return [profile[k], next].map(([, arc, dr]) => {
+        return [profile[k], next].map(([, arc, dr, da]) => {
           const t = phi + arc / r,
-            radial = (-1.58 - arc / r) * dx - dr * ds;
+            radial = (-1.58 + da - arc / r) * dx - dr * ds;
           const norm = Math.hypot(ds, radial, dx);
           return [ds / norm, (radial * sin(t) - dx * cos(t)) / norm, (-radial * cos(t) - dx * sin(t)) / norm];
         });
@@ -751,9 +1055,10 @@ function impeller(g, start, stop) {
     };
     let last = rim(47.1);
     close(last);
-    for (let j = 1; j <= stations; j++) {
-      const next = rim(mix(47.1, 144.8, j / stations));
+    for (let j = -1; j <= stations; j++) {
+      const next = rim(j === -1 ? 47.45 : j === 0 ? 48.3 : mix(47.1, 144.8, j / stations));
       for (let k = 0; k < 8; k++) {
+        if (k === 3) continue; // The root shares its face with the rear shroud.
         const other = (k + 1) % 8;
         g.quad(
           last.pts[k],
@@ -770,24 +1075,27 @@ function impeller(g, start, stop) {
     }
     close(last);
   }
-  ring(
-    g,
-    hub,
-    bronze,
-    [
-      [-20, 15, 19],
-      [-10, 15, 21],
-      [2, 15, 25],
-      [8, 15, 35],
-      [11, 15, 35],
-      [20, 15, 25],
-    ],
-    0,
-    turn,
-    polar,
-    48,
-    0.6,
-  );
+  const profile = [
+    [-20, 15, 19],
+    [-10, 15, 21],
+    [2, 15, 25],
+    [8, 15, 35],
+    [17.5, 15, 35],
+    [20, 15, 25],
+  ];
+  // The section lifts a narrow sector of the hub to expose the fitted
+  // key. The complete hub closes over the key with a flat-bottomed slot.
+  const split = stop - start < turn ? 0.36 : Math.asin(3 / 15);
+  ring(g, hub, bronze, profile, pi / 2 + split, 2.5 * pi - split, polar, 48, 0.6);
+  if (stop - start >= turn) {
+    // Four segments trace the two sides and roof of the keyway.
+    const slot = (x, r, t) => {
+      const step = Math.round((2 * (t - pi / 2)) / split);
+      if (r > 15 || Math.abs(step) === 2) return polar(x, r, t);
+      return [x, 17.6, step * 3];
+    };
+    ring(g, hub, bronze, profile, pi / 2 - split, pi / 2 + split, slot, 60, 0.6);
+  }
   g.part(hub, iron, 0.6);
   g.cylinder([-23, 0, 0], [-20, 0, 0], 21, 32, 11);
   g.part(hub, steel, 0.53);
@@ -840,18 +1148,22 @@ function suctionAndCovers(g, cut, start, stop) {
     start,
     stop,
   );
-  // Front plate transitions from the suction neck to the volute shoulder.
+  // A removable suction cover registers in the casting. The gasket sits
+  // between the two shoulders; the studs terminate in the thickened rim.
   ring(
     g,
     name,
     enamel,
     [
       [-57, 50, 74],
-      [-54, 50, 80],
-      [-49, 50, 106],
-      [-41, 50, 147],
-      [-32, 57, 147],
-      [-31, 61, 147],
+      [-54, 50, 88],
+      [-54, 50, 142],
+      [-52, 50, 145],
+      [-45, 50, 145],
+      [-45, 50, 116],
+      [-39, 50, 116],
+      [-32, 57, 116],
+      [-31, 61, 116],
     ],
     start,
     stop,
@@ -859,16 +1171,51 @@ function suctionAndCovers(g, cut, start, stop) {
   ring(
     g,
     name,
+    trim,
+    [
+      [-43, 116, 145],
+      [-41, 116, 147],
+      [-31, 116, 147],
+    ],
+    start,
+    stop,
+  );
+  ring(
+    g,
+    name,
+    iron,
+    [
+      [-45, 116, 144],
+      [-43, 116, 144],
+    ],
+    start,
+    stop,
+  );
+  // A stepped, replaceable labyrinth ring throttles leakage back to
+  // the suction eye without touching the rotating shroud (radius 47).
+  ring(
+    g,
+    name,
     steel,
     [
-      [-57, 47.5, 50],
-      [-36, 47.5, 50],
+      [-57, 48.8, 50],
+      [-55, 47.45, 50],
+      [-51, 47.45, 50],
+      [-50.5, 48.65, 50],
+      [-48, 48.65, 50],
+      [-47.5, 47.45, 50],
+      [-44, 47.45, 50],
+      [-43.5, 48.65, 50],
+      [-41, 48.65, 50],
+      [-40.5, 47.45, 50],
+      [-39, 47.45, 50],
     ],
     start,
     stop,
     polar,
-    64,
-    0.66,
+    48,
+    0.68,
+    steel,
   );
   // Rear plate and removable bearing carrier. A separate opening at +Z
   // exposes the shaft seal; the cover itself closes the full wet perimeter.
@@ -879,10 +1226,12 @@ function suctionAndCovers(g, cut, start, stop) {
     [
       [31, 45, 147],
       [39, 45, 147],
-      [42, 45, 142],
-      [46, 45, 121],
-      [55, 45, 79],
-      [60, 45, 68],
+      [41, 45, 145],
+      [41, 45, 119],
+      [46, 45, 116],
+      [55, 45, 96],
+      [55, 45, 67],
+      [60, 45, 67],
     ],
     0,
     turn,
@@ -892,8 +1241,8 @@ function suctionAndCovers(g, cut, start, stop) {
     name,
     iron,
     [
-      [41, 136, 144],
-      [44, 136, 144],
+      [41, 119, 144],
+      [44, 119, 144],
     ],
     0,
     turn,
@@ -905,7 +1254,7 @@ function suctionAndCovers(g, cut, start, stop) {
     port,
     enamel,
     [
-      [200, 32.5, 43],
+      [240, 32.5, 43],
       [259, 32.5, 43],
       [273, 32.5, 55],
     ],
@@ -932,17 +1281,43 @@ function suctionAndCovers(g, cut, start, stop) {
   // Retaining bolts and cast ribs on the front cover and back plate.
   for (let j = 0; j < 12; j++) {
     const t = ((j + 0.5) * turn) / 12;
-    g.part(name, steel, 0.68);
-    g.cylinder(polar(44, 131, t), polar(47, 131, t), 10, 16, 5);
-    g.cylinder(polar(47, 131, t), polar(57, 131, t), 8.8, 6);
+    function stud(x, d, r, angle) {
+      const at = (u) => polar(x + d * u, r, angle);
+      g.part(name, iron);
+      g.cylinder(at(0), at(3), 11, 16);
+      g.part(name, steel, 0.68);
+      g.cylinder(at(3), at(13), 9.5, 6);
+      g.cylinder(at(13), at(16), 5.4, 10);
+    }
+    stud(44, 1, 131, t);
+    const bolt = (j * turn) / 12;
+    if (bolt >= start && bolt < stop) stud(-54, -1, 130, bolt);
     if (t <= start || t >= stop) continue;
-    g.part(name, trim, 0.28);
+    g.part(name, enamel);
     const v = (x, r, w) => polar(x, r, t + w / r);
-    const left = [v(-94, 53, -4), v(-57, 53, -4), v(-40, 143, -4), v(-52, 143, -4)];
-    const right = [v(-94, 53, 4), v(-57, 53, 4), v(-40, 143, 4), v(-52, 143, 4)];
-    g.quad(...left);
-    g.quad(...right);
-    for (let k = 0; k < 4; k++) g.quad(left[k], right[k], right[(k + 1) % 4], left[(k + 1) % 4]);
+    // The roots land in the nozzle fillet and flare where the rib joins
+    // the flange. Both long edges carry a small casting bevel.
+    const rib = (r, tip, root, w) => [
+      v(root, r, -w - 2),
+      v(tip + 1.5, r, -w),
+      v(tip, r, -w + 1.5),
+      v(tip, r, w - 1.5),
+      v(tip + 1.5, r, w),
+      v(root, r, w + 2),
+    ];
+    let last = rib(52, -106, -62, 5);
+    for (const edge of [
+      rib(58, -101, -60, 4.5),
+      rib(78, -82, -54, 4),
+      rib(122, -61, -53, 3.5),
+      rib(131, -58, -53, 4),
+      rib(136, -55, -53, 6),
+    ]) {
+      for (let k = 0; k < 5; k++) g.quad(last[k], last[k + 1], edge[k + 1], edge[k]);
+      last = edge;
+    }
+    g.quad(last[0], last[1], last[4], last[5]);
+    g.quad(last[1], last[2], last[3], last[4]);
   }
 }
 
@@ -951,7 +1326,7 @@ function flange(g, name, map, x1, x2, bore, rim, boltRadius, start, end) {
   // the bolt circle remain open when inspected from either side.
   const count = 8,
     step = turn / count;
-  const perArc = 10;
+  const perArc = 8;
   const at = (x, r, t) => map(x, r, t);
   g.part(name, enamel);
   for (let i = Math.round(start / step); i < Math.round(end / step); i++) {
@@ -959,7 +1334,12 @@ function flange(g, name, map, x1, x2, bore, rim, boltRadius, start, end) {
       b = a + step;
     const boundary = [];
     for (let j = 0; j <= perArc; j++) boundary.push([rim, mix(a, b, j / perArc)]);
+    // Subdivide the radial sides too. A single long chord across each
+    // side of the sector would flatten the two sides of the bolt bore.
+    for (let j = 1; j < 5; j++) boundary.push([mix(rim, bore, j / 5), b]);
     for (let j = 0; j <= perArc; j++) boundary.push([bore, mix(b, a, j / perArc)]);
+    for (let j = 1; j < 5; j++) boundary.push([mix(bore, rim, j / 5), a]);
+    const normal = (t) => sideNormal(map, 1, 0, t);
     function hole(x, [r, t]) {
       const pt = at(x, r, t),
         center = at(x, boltRadius, (a + b) / 2);
@@ -969,8 +1349,16 @@ function flange(g, name, map, x1, x2, bore, rim, boltRadius, start, end) {
     boundary.forEach((p, j) => {
       const q = boundary[(j + 1) % boundary.length];
       for (const x of [x1, x2]) g.quad(at(x, ...p), at(x, ...q), hole(x, q), hole(x, p));
-      if (p[0] === q[0]) g.quad(at(x1, ...p), at(x2, ...p), at(x2, ...q), at(x1, ...q));
-      g.quad(hole(x1, p), hole(x2, p), hole(x2, q), hole(x1, q));
+      if (p[0] === q[0]) {
+        const u = normal(p[1]),
+          v = normal(q[1]);
+        g.quad(at(x1, ...p), at(x2, ...p), at(x2, ...q), at(x1, ...q), u, u, v, v);
+      }
+      const center = at(x1, boltRadius, (a + b) / 2);
+      const n = (pt) => hole(x1, pt).map((val, i) => (val - center[i]) / 9);
+      const u = n(p),
+        v = n(q);
+      g.quad(hole(x1, p), hole(x2, p), hole(x2, q), hole(x1, q), u, u, v, v);
     });
   }
   if (end - start < turn - 1e-8) {
@@ -988,7 +1376,8 @@ function volute(g, cut, keep, stop) {
     lip = '隔舌';
   const shoulder = scrollRadius;
   const split = 74;
-  const arc = (outside, a, t) => polar((outside ? 41 : 31) * sin(a), shoulder(t) + (outside ? 22 : 12) * cos(a), t);
+  const arc = (outside, a, t) =>
+    polar((outside ? 41 : 31) * sin(a), (outside ? shoulder(t) : wetRadius(t)) + (outside ? 22 : 12) * cos(a), t);
   function atHeight(y, a, outside) {
     if (!y) return 0;
     let lo = 0,
@@ -1003,8 +1392,8 @@ function volute(g, cut, keep, stop) {
   const quarter = 10;
   // The cut surfaces reuse the exact casting and nozzle edge vertices.
   // Stations 60 to 84 cover the lower quarter left intact in the section.
-  const levels = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, split / 200, 0.5, 0.65, 0.8, 1];
-  const joint = levels.indexOf(split / 200);
+  const levels = [0, 0.4, 1.5, 4, 10, 22, 38, 56, split, 90, 110, 130, 150, 175, 200, 220, 240];
+  const joint = levels.indexOf(split);
   const crown = [[], []],
     riser = [[], []];
   for (const sign of [1, -1]) {
@@ -1015,7 +1404,7 @@ function volute(g, cut, keep, stop) {
       const angles = Array.from({ length: quarter + 1 }, (_, i) => (sign * i * pi) / (2 * quarter));
       const a0 = angles.map((a) => atHeight(split, a, outer));
       function angle(j, k) {
-        if (k < joint) return atHeight(levels[k] * 200, angles[j], outer);
+        if (k < joint) return atHeight(levels[k], angles[j], outer);
         if (k < 60) return mix(a0[j], pi * 1.25, (k - joint) / (60 - joint));
         return (turn * k) / 96;
       }
@@ -1034,7 +1423,8 @@ function volute(g, cut, keep, stop) {
             depth = outer ? 22 : 12;
           const axial = depth * sin(a),
             radial = Math.abs(width) * cos(a);
-          const tangent = (-radial * 64) / turn / (shoulder(t) + depth * cos(a));
+          const growth = outer ? 64 / turn : (wetRadius(t + 1e-5) - wetRadius(t)) / 1e-5;
+          const tangent = (-radial * growth) / (shoulder(t) + depth * cos(a));
           const len = Math.hypot(axial, radial, tangent);
           return [axial / len, (radial * sin(t) + tangent * cos(t)) / len, (-radial * cos(t) + tangent * sin(t)) / len];
         });
@@ -1075,28 +1465,52 @@ function volute(g, cut, keep, stop) {
         const k = (j - q) / q;
         return [width, 0, -153 - 64 * k];
       }
-      const tube = (j, u) => {
+      const tube = (j, y) => {
         const p = throat(j);
-        const target = outlet(200, outer ? 43 : 32.5, (sign * pi * j) / (3 * q));
-        // Along the near edge the outside meets the spiral above y=0.
-        // Trace the side from its actual intersection with the first turn.
-        if (outer && j === q && u < split / 200)
-          return arc(true, (sign * pi) / 2, atHeight(u * 200, (sign * pi) / 2, true));
-        const v = outer && j <= q ? Math.max(0, (u * 200 - split) / (200 - split)) : u;
-        const smooth = v * v * (3 - 2 * v);
-        const z = p[2] + (target[2] - p[2]) * smooth;
-        return [mix(p[0], target[0], smooth), mix(p[1], target[1], v), z];
+        const target = outlet(y, diffuserRadius(y) + (outer ? 10.5 : 0), (sign * pi * j) / (3 * q));
+        if (!outer) {
+          const v = transition(y);
+          if (j === 0 || j === 3 * q) return [0, y, dischargeEdge(y, j === 0 ? 1 : -1)];
+          if (j < 2 * q) p[2] -= nose(y) * Math.min(1, 2 - j / q);
+          return [mix(p[0], target[0], v), y, mix(p[2], target[2], v)];
+        }
+        // Follow the casting intersection on both sides of the split.
+        // Stretch the flank between the moving seam and the far wall.
+        if (j >= q && j < 2 * q) {
+          const edge = atHeight(Math.min(y, split), pi / 2, true);
+          p[2] = mix(-shoulder(edge) * cos(edge), -217, j / q - 1);
+        }
+        const v = blend((y - split) / 76);
+        return [mix(p[0], target[0], v), y, mix(p[2], target[2], v)];
       };
       g.part(nozzle, enamel);
-      if (cut && sign === 1) riser[Number(outer)] = levels.map((u) => [tube(0, u), tube(3 * q, u)]);
+      const wall = levels.map((y) => Array.from({ length: 3 * q + 1 }, (_, j) => tube(j, y)));
+      // Smooth the transition between sections, preserving the sharp
+      // junction of the casing with the outside of the rising nozzle.
+      const shading = wall.map((row, i) =>
+        row.map((_, j) => {
+          if (outer && i < joint && j <= q) return [1, 0, 0];
+          const lower = wall[Math.max(outer && j < q ? joint : 0, i - 1)][j];
+          const upper = wall[Math.min(levels.length - 1, i + 1)][j];
+          const dx = upper[0] - lower[0],
+            dy = upper[1] - lower[1],
+            dz = upper[2] - lower[2];
+          const wx = j === 0 ? sign : j === 3 * q ? -sign : row[j + 1][0] - row[j - 1][0];
+          const wz = j === 0 || j === 3 * q ? 0 : row[j + 1][2] - row[j - 1][2];
+          const n = [-wz * dy, wz * dx - wx * dz, wx * dy];
+          const len = Math.hypot(...n);
+          return n.map((d) => d / len);
+        }),
+      );
+      if (cut && sign === 1) riser[Number(outer)] = wall.map((row) => [row[0], row[3 * q]]);
       for (let i = 1; i < levels.length; i++) {
-        const u = levels[i - 1],
-          v = levels[i];
+        const v = levels[i];
         for (let j = 0; j < 3 * q; j++) {
-          if (outer && j < q && v <= split / 200) continue;
-          if (j === 0) g.part(!outer && v <= split / 200 ? lip : nozzle, enamel);
+          if (outer && j < q && v <= split) continue;
+          if (j === 0) g.part(!outer && v <= split ? lip : nozzle, enamel);
           if (j === q) g.part(nozzle, enamel);
-          g.quad(tube(j, u), tube(j + 1, u), tube(j + 1, v), tube(j, v));
+          const corners = (grid) => [grid[i - 1][j], grid[i - 1][j + 1], grid[i][j + 1], grid[i][j]];
+          g.quad(...corners(wall), ...corners(shading));
         }
       }
     }

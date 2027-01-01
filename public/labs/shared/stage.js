@@ -173,8 +173,9 @@ export function buildStage(config, key, events) {
       if (!viewer) return;
       if (!viewer.cut) go(0);
       setPlaying(false);
-      phase = (phase + Math.PI / 12) % (2 * Math.PI);
-      state.textContent = '转子沿工作方向盘车 15°，叶轮角度约 ' + Math.round((phase * 180) / Math.PI) + '°。';
+      // Keep total turns for elements geared to a fraction of shaft speed.
+      phase += Math.PI / 12;
+      state.textContent = '转子沿工作方向盘车 15°，叶轮角度约 ' + (Math.round((phase * 180) / Math.PI) % 360) + '°。';
       draw();
     },
     true,
@@ -205,15 +206,20 @@ export function buildStage(config, key, events) {
         ['front', '正视'],
         ['end', '端面'],
         ['top', '俯视'],
+        ['detail', '特写'],
+        ['tag', '铭牌'],
       ].map(([v, label]) =>
         action(
           label,
           () => {
-            orientation = v;
-            viewer?.orient(v);
+            const back = (v === 'tag' && orientation === 'tag') || (v === 'detail' && viewer?.detailed);
+            orientation = back ? 'home' : v;
+            if (v === 'tag') returnTo = null;
+            viewer?.orient(orientation);
             sync();
+            revealStage();
           },
-          { 'data-angle': v },
+          { 'data-angle': v, ...(['tag', 'detail'].includes(v) ? { hidden: true, class: 'eq-close-view' } : {}) },
         ),
       ),
   );
@@ -423,14 +429,15 @@ export function buildStage(config, key, events) {
       draw(false);
       return;
     }
-    const dt = last ? Math.min(0.08, (now - last) * 0.001) * speed : 0;
+    const interval = last ? now - last : 0;
+    const dt = Math.min(0.08, interval * 0.001) * speed;
     last = now;
     if (moving) {
       t += dt;
-      if (pump) phase = (phase + (dt * p.speed * 2 * Math.PI) / (60 * 150)) % (2 * Math.PI);
+      if (pump) phase += (dt * p.speed * 2 * Math.PI) / (60 * 150);
     }
     if (art) art.frame(t);
-    else viewer.render(t, phase, flags, redraw);
+    else viewer.render(t, phase, flags, redraw, moving && interval);
     redraw = false;
     if (moving || viewer?.approaching) draw(false);
   }
@@ -459,7 +466,26 @@ export function buildStage(config, key, events) {
     pressed(flow, !!tracks && flags.flow);
     pressed(liquid, !!tracks && flags.liquid);
     art?.labels(flags.labels);
-    for (const node of orient.children) pressed(node, node.dataset.angle === orientation);
+    for (const node of orient.children) {
+      if (node.dataset.angle === 'detail') {
+        const detail = viewer?.view.detail;
+        node.hidden = !detail;
+        if (detail) {
+          node.textContent = viewer.detailed ? '返回' : detail.label;
+          node.title = viewer.detailed ? '返回' + viewer.data.views[idx].title : '近看' + detail.title;
+          node.setAttribute('aria-label', node.title);
+        }
+      }
+      if (node.dataset.angle === 'tag') {
+        node.hidden = !viewer?.tag;
+        if (viewer?.tag) {
+          const content = viewer.tag.text.flat().join(' ');
+          node.title = orientation === 'tag' ? '返回总装' : '近看教学铭牌';
+          node.setAttribute('aria-label', node.title + '，' + content);
+        }
+      }
+      pressed(node, node.dataset.angle === orientation);
+    }
     for (const nav of [viewNav, navCopy])
       Array.from(nav.children).forEach((node) => pressed(node, node.dataset.view === viewer?.view.id));
     activeNote.textContent = fallback
@@ -476,6 +502,17 @@ export function buildStage(config, key, events) {
     } else focusNote.textContent = lesson.note;
     draw();
   }
+  // On a phone in landscape the site header may use half the screen.
+  // Reveal the complete instrument after an explicit view/part change.
+  function revealStage() {
+    if (
+      !matchMedia('(max-width: 960px) and (orientation: landscape) and (max-height: 540px)').matches ||
+      stage.closest('.eq-classroom, .eq-tuning')
+    )
+      return;
+    const rect = stage.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > innerHeight) stage.scrollIntoView({ block: 'end', behavior: 'instant' });
+  }
   function go(i) {
     if (!viewer) return;
     returnTo = null;
@@ -488,6 +525,7 @@ export function buildStage(config, key, events) {
     if (viewer.view.flow?.length) flags.flow = true;
     sync();
     events.changed();
+    revealStage();
   }
   function listViews() {
     const views = viewer.data.views;
@@ -589,6 +627,7 @@ export function buildStage(config, key, events) {
             events.changed();
           },
           orbit: (value = '') => {
+            if (value === 'tag') returnTo = null;
             if (orientation === value) return;
             orientation = value;
             for (const node of orient.children) pressed(node, node.dataset.angle === orientation);
@@ -693,7 +732,13 @@ export function buildStage(config, key, events) {
       idx = i >= 0 ? i : 0;
       override = undefined;
       viewer.setScene(idx);
-      viewer.pick(name, !focus || name === '隔舌' || name === '鞍式支座');
+      const close = viewer.view.detail?.part === name;
+      if (close) {
+        orientation = 'detail';
+        viewer.orient('detail');
+      }
+      viewer.pick(name, !close && (!focus || name === '隔舌' || name === '鞍式支座'));
+      revealStage();
     },
     get viewer() {
       return viewer;

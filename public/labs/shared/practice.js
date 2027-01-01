@@ -92,14 +92,20 @@ export function practice(parent, key, config, preview, close, progress, returnTo
           return;
         }
         const origin = slide.valueAsNumber;
-        const startTime = performance.now();
+        let previous = performance.now();
+        let elapsed = 0;
         const dir = reversed ? -1 : 1;
         function step(now) {
           if (!parent.isConnected) {
             stop();
             return;
           }
-          const n = Math.min(Math.abs(target - origin), Math.floor((now - startTime) / 85));
+          // Never catch up a throttled tab or a slow first render in one
+          // jump. The class must see the intermediate readings and have
+          // a chance to pause before the answer is displayed.
+          elapsed += Math.max(0, Math.min(85, now - previous));
+          previous = now;
+          const n = Math.min(Math.abs(target - origin), Math.floor(elapsed / 85));
           if (n > 0 && slide.valueAsNumber !== origin + dir * n) {
             slide.value = String(origin + dir * n);
             adjust();

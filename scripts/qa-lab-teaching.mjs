@@ -255,6 +255,31 @@ async function run() {
     await click('.eq-play');
     await act('practice');
     await click('[data-choice="1"]');
+    const delayed = await page.evaluate(() => {
+      const button = document.querySelector('.eq-test button'),
+        slider = document.querySelector('#eq-trial');
+      const request = window.requestAnimationFrame;
+      let frame;
+      const first = slider.valueAsNumber;
+      try {
+        window.requestAnimationFrame = (fn) => {
+          frame = fn;
+          return 1;
+        };
+        button.click();
+      } finally {
+        window.requestAnimationFrame = request;
+      }
+      // Simulate a stalled tab or a slow shader compile before the first paint.
+      frame(performance.now() + 2600);
+      const advanced = Math.abs(slider.valueAsNumber - first);
+      if (!button.hidden) button.click();
+      return { advanced, paused: !button.hidden && button.textContent === '继续演示' };
+    });
+    assert.deepEqual(delayed, { advanced: 1, paused: true }, 'a delayed frame must still allow pausing');
+    await click('.eq-question-head button');
+    await act('practice');
+    await click('[data-choice="1"]');
     await click('.eq-test button');
     await page.waitForTimeout(380);
     await click('.eq-test button');

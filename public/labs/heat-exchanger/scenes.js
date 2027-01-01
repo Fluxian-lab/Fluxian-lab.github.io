@@ -28,7 +28,8 @@ export function layout(p, r) {
   const shellBore = min(chooseBore(r.hotFlow, p.hotRho), 0.34 * r.actualBaffle, 0.14 * half);
   const inset = min(0.28 * half, max(1.58 * shellBore, min(0.56 * ri, 0.5 * r.actualBaffle)));
   const supportX = min(0.58 * half, half - inset - 2.2 * shellBore - 0.68 * min(0.5 * ro, 0.3 * half));
-  return { ri, ro, half, thick, lip, tubeBore, shellBore, inset, supportX };
+  const lugRadius = min(0.12 * ro, 0.065 * half);
+  return { ri, ro, half, thick, lip, tubeBore, shellBore, inset, supportX, lugRadius };
 }
 
 function anchors(p, r) {
@@ -275,20 +276,6 @@ function measurement(p, r, g) {
     text: (centers.length > 1 ? '板中心距 ' : '端部间距 ') + mm(r.actualBaffle),
     views: ['shell'],
   });
-  // Only dimension a horizontal pitch if the two holes are actually present.
-  let pair = null;
-  const rows = new Map();
-  for (const t of r.points) {
-    if (!rows.has(t.y)) rows.set(t.y, new Map());
-    const row = rows.get(t.y);
-    const j = Math.round((2 * t.x) / p.pitch);
-    const neighbour = row.get(j - 2) ?? row.get(j + 2);
-    if (neighbour) {
-      pair = [t, neighbour];
-      break;
-    }
-    row.set(j, t);
-  }
   const lower = r.points.at(-1);
   result.push({
     a: [-tubeEnd, -lower.y - p.od / 2, lower.x],
@@ -296,15 +283,35 @@ function measurement(p, r, g) {
     text: '管外径 ' + mm(p.od),
     views: ['plate'],
   });
-  if (pair) {
-    const [a, b] = pair.map((t) => [-tubeEnd, -t.y, t.x]);
-    result.push({ a, b, text: '管心距 ' + mm(p.pitch), views: ['plate'] });
-  }
+  if (g.pair) result.push(g.pair);
   return result;
 }
 
+// Pick an actual pair near the centre, including when passes or pitch change.
+function pitchPair(p, r, g) {
+  const rows = new Map();
+  let best = Infinity,
+    pair;
+  for (const t of r.points) {
+    if (!rows.has(t.y)) rows.set(t.y, new Map());
+    const row = rows.get(t.y);
+    const j = Math.round((2 * t.x) / p.pitch);
+    const neighbour = row.get(j - 2) ?? row.get(j + 2);
+    if (neighbour) {
+      const score = t.y ** 2 + ((t.x + neighbour.x) / 2) ** 2;
+      if (score < best) {
+        best = score;
+        const [a, b] = [t, neighbour].sort((l, r) => l.x - r.x).map((v) => [-g.tubeEnd, -v.y, v.x]);
+        pair = { a, b, text: '管心距 ' + mm(p.pitch), views: ['plate'] };
+      }
+    }
+    row.set(j, t);
+  }
+  return pair;
+}
+
 function modes(p, r, g, tubes) {
-  const { ri, ro, half, sheet, tubeEnd, hotX, hotY, coldX, coldY, centers, lip, supportX } = g;
+  const { ri, ro, half, sheet, tubeEnd, hotX, hotY, coldX, coldY, centers, lip, supportX, lugRadius } = g;
   const zoom = min(8, max(1.3, half / (2.5 * ri)));
   // Shift the target towards the near plenum in a three-quarter view. On a
   // short, large-diameter exchanger also leave room below the saddle feet.
@@ -319,6 +326,10 @@ function modes(p, r, g, tubes) {
   const first = tubes[0],
     last = tubes.at(-1);
   const label = (part, title, point, value) => ({ part, title, point, value });
+  const [, ty, tz] = g.pair?.a ?? [-tubeEnd, ...first];
+  const radius = p.od / 2,
+    inside = r.di / 2;
+  const mouth = (a, d = (radius + inside) / 2) => [-tubeEnd, ty + d * cos(a), tz + d * sin(a)];
   const hotIn = label(hot, '热侧入口', [hotX, hotY, 0], temp(r.hotIn));
   const hotOut = label(hot, '热侧出口', [-hotX, -hotY, 0], '校核 ' + temp(r.rating.hotOut));
   const coldIn = label(cold, '冷侧入口', [coldX, coldY, 0], temp(r.coldIn));
@@ -381,6 +392,33 @@ function modes(p, r, g, tubes) {
     {
       id: 'shell',
       title: '壳程折流',
+      detail: {
+        part: baffle,
+        label: '窗口',
+        title: '弓形板与折流窗口',
+        point: [x, (middle % 2 ? 1 : -1) * 0.43 * ri, 0.16 * ri],
+        yaw: -0.74,
+        pitch: 0.13,
+        height: 1.86 * ri,
+        labels: [
+          gapLabel(middle),
+          label(baffle, '弓形板', [x, 0, 0.44 * ri], '引导横流'),
+          label(
+            baffle,
+            '定距套管',
+            [x - min(0.31 * ri, 0.5 * r.actualBaffle), (ri - 6) * sin(0.21), (ri - 6) * cos(0.21)],
+            '固定板间距',
+          ),
+        ],
+        dimensions: [
+          {
+            a: [x, ((middle % 2 ? 1 : -1) * (ri - 2)) / 2, 0],
+            b: [x, (middle % 2 ? 1 : -1) * (ri - 2), 0],
+            text: '弓形缺口高 ' + mm((ri - 2) / 2),
+          },
+        ],
+        hint: '沿板缘观察，上下交错的缺口让壳程流体横掠管束。拉杆和定距套管保持板间距。此处已隐去换热管。',
+      },
       pose: [
         [x, 0, 0],
         -min(0.42, max(0.15, (0.33 * r.actualBaffle) / ri)),
@@ -394,6 +432,7 @@ function modes(p, r, g, tubes) {
         gapLabel(endA),
         endB === null ? hotOut : gapLabel(endB),
         label(baffle, '弓形板', [x, (middle % 2 ? -1 : 1) * 0.76 * ri, 0.54 * ri], '共 ' + r.baffles + ' 块'),
+        label(baffle, '定距套管', [x - 0.5 * r.actualBaffle, (ri - 6) * sin(0.21), (ri - 6) * cos(0.21)], '套在拉杆上'),
         label(shell, '横流区', [x - 0.5 * r.actualBaffle, 0, 0.34 * ri], r.shellVelocity.toFixed(2) + ' m/s'),
         label(
           shell,
@@ -409,7 +448,32 @@ function modes(p, r, g, tubes) {
     {
       id: 'plate',
       title: '管板排管',
-      pose: [[-sheet, 0, 0], -PI / 2, 0, min(8, zoom * 1.36 - 0.18 * compact)],
+      detail: {
+        part: plate,
+        label: '管口',
+        title: '管口与管板',
+        refine: true,
+        point: [-tubeEnd, ty, tz + (g.pair ? p.pitch / 2 : 0)],
+        yaw: -PI / 2 + 0.22,
+        pitch: 0.09,
+        height: p.pitch * 4.8,
+        labels: [
+          label(bundle, '管壁', mouth(-0.8), '厚 ' + mm(radius - inside)),
+          label(bundle, '管内流道', mouth(PI, inside), '内径 ' + mm(r.di)),
+          ...(g.pair
+            ? [
+                label(plate, '管桥', [-sheet, ty, tz + p.pitch / 2], '管外壁净距 ' + mm(p.pitch - p.od)),
+                label(bundle, '相邻管口', [-tubeEnd, ty, tz + p.pitch + (radius + inside) / 2], '外径 ' + mm(p.od)),
+              ]
+            : []),
+        ],
+        dimensions: [
+          { a: mouth(0, inside), b: mouth(PI, inside), text: '管内径 ' + mm(r.di) },
+          ...(g.pair ? [g.pair] : []),
+        ],
+        hint: '观察管壁和管板之间的连接。管心距减去管外径得到相邻管外壁的净距。改变管径或壁厚，再比较管内流速。',
+      },
+      pose: [[-sheet, 0, 0], -PI / 2, 0, min(8, zoom * 1.12 - 0.1 * compact)],
       cut: true,
       hide: [channel, bolts, cold, hot, saddle, shell, baffle],
       flow: [],
@@ -425,10 +489,22 @@ function modes(p, r, g, tubes) {
     {
       id: 'head',
       title: '管箱剖面',
-      pose: [[coldX, 0, 0], -0.65, 0.22, max(1, zoom * 0.88)],
+      pose: [[coldX, 0, 0], -0.54, 0.18, max(1, zoom * 0.88)],
       cut: true,
       flow: ['cold'],
-      labels: [coldIn, coldOut, divider, topTube, lowerTube],
+      labels: [
+        coldIn,
+        coldOut,
+        divider,
+        topTube,
+        lowerTube,
+        label(
+          bolts,
+          '隔板垫片',
+          [-sheet - 1.52 * ri - 0.055 * g.thick, entryGap, Math.abs(entryGap) * Math.tan(0.39)],
+          '防止串流',
+        ),
+      ],
       hint:
         p.passes === 2
           ? '水平隔板把进出口分到上下两腔。跟踪上部入口与下部回流，观察冷流体为何不能直接短路。'
@@ -443,7 +519,8 @@ function modes(p, r, g, tubes) {
       labels: [
         label(saddle, '固定鞍座', anchor(-1), '圆孔定位'),
         label(saddle, '滑动鞍座', anchor(1), '轴向长圆孔'),
-        label(bolts, '前端法兰', [-sheet - 1.52 * ri, 0, collar], '螺栓压紧'),
+        label(bolts, '前端法兰', [-sheet - 1.52 * ri, 0, collar], '螺柱压紧'),
+        label(shell, '起吊耳板', [supportX, ro + 2.27 * lugRadius, 0.21 * lugRadius], '弧形补强垫板'),
         label(shell, '换热器壳体', [0, 0.6 * ro, 0.8 * ro], '内径 ' + mm(ri * 2)),
         label(channel, '后管箱', [sheet + 0.52 * ri, 0, ro], '平盖可拆'),
       ],
@@ -454,6 +531,7 @@ function modes(p, r, g, tubes) {
 
 export function scenes(p, r) {
   const g = anchors(p, r);
+  g.pair = pitchPair(p, r, g);
   const tubes = representativeTubes(p, r, g);
   const flows = [];
   for (const [i, lane] of [0, -1, 1].entries()) {
