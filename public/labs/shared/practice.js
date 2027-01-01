@@ -2,7 +2,7 @@ import { el, box, action } from './views.js';
 import { readout } from './readout.js';
 
 // Every question runs on its own baseline. A wrong prediction never locks the student out.
-export function practice(parent, key, config, preview, close, progress) {
+export function practice(parent, key, config, preview, close, progress, returnToModel) {
   const tasks = config.lesson.challenges;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let index = 0,
@@ -20,6 +20,7 @@ export function practice(parent, key, config, preview, close, progress) {
       'eq-question-head',
       el('span', {}, '预测实验 ' + (index + 1) + ' / ' + tasks.length),
       action('退出练习', close),
+      action('↑ 模型', returnToModel, { class: 'eq-to-model' }),
     );
     const options = box('eq-choices');
     const stage = box('eq-test');
@@ -146,8 +147,8 @@ export function practice(parent, key, config, preview, close, progress) {
           end.hidden = instruction.hidden = retry.hidden = true;
           tabs.children[index].textContent = '✓ ' + item.title;
           if (moveFocus) next.focus({ preventScroll: true });
-          if (parent.clientHeight < parent.scrollHeight) parent.scrollTop = parent.scrollHeight;
-          else if (answer.getBoundingClientRect().bottom > innerHeight) answer.scrollIntoView({ block: 'nearest' });
+          if (parent.clientHeight + 1 < parent.scrollHeight) parent.scrollTop = parent.scrollHeight;
+          else if (finish.getBoundingClientRect().bottom > innerHeight - 8) finish.scrollIntoView({ block: 'end' });
         } else if (!reached && done) {
           done = false;
           answer.replaceChildren();
@@ -165,15 +166,18 @@ export function practice(parent, key, config, preview, close, progress) {
       adjust();
       slide.focus({ preventScroll: true });
       parent.scrollTop = 0;
-      if (slide.getBoundingClientRect().bottom > innerHeight) slide.scrollIntoView({ block: 'center' });
+      if (parent.clientHeight + 1 < parent.scrollHeight) {
+        if (end.offsetTop + end.offsetHeight > parent.clientHeight) end.scrollIntoView({ block: 'nearest' });
+      } else if (end.getBoundingClientRect().bottom > innerHeight - 8) end.scrollIntoView({ block: 'end' });
     }
     for (const [i, title] of item.options.entries()) {
       options.append(action(title, () => pick(i), { 'data-choice': i }));
     }
     parent.scrollTop = 0;
     options.firstElementChild.focus({ preventScroll: true });
-    if (options.getBoundingClientRect().bottom > innerHeight || heading.getBoundingClientRect().top < 0) {
-      parent.scrollIntoView({ block: 'nearest' });
+    if (innerWidth <= 960 && !parent.closest('.eq-classroom')) {
+      if (options.getBoundingClientRect().bottom > innerHeight - 8 || heading.getBoundingClientRect().top < 80)
+        options.scrollIntoView({ block: 'end' });
     }
   }
   return {

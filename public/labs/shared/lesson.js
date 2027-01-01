@@ -15,6 +15,7 @@ export function createLesson(desk, ctx) {
     activeTab = 'controls',
     testing = false,
     savedView,
+    savedChart,
     reference,
     trial;
   const teachingInput = (input, result) =>
@@ -75,6 +76,7 @@ export function createLesson(desk, ctx) {
   reset.append(icon('reset'), el('span', {}, '恢复默认'));
   const scene = buildStage(config, key, {
     desk,
+    returnToModel,
     graphics: ctx.graphics,
     fail: ctx.fail,
     changed: describe,
@@ -99,6 +101,7 @@ export function createLesson(desk, ctx) {
     },
     endTask,
     ctx.progress,
+    returnToModel,
   );
   const setup = box('eq-setup');
   const construction = box('eq-setup');
@@ -117,6 +120,21 @@ export function createLesson(desk, ctx) {
     }
   });
   const exercise = action('', () => begin(guide.nextIncomplete()), { class: 'eq-cta', 'data-act': 'practice' });
+  function resumePractice() {
+    const active =
+      task.querySelector('.eq-finish:not([hidden]) .eq-cta, [data-choice]') ?? task.querySelector('#eq-trial');
+    active?.focus({ preventScroll: true });
+    active?.scrollIntoView({ block: 'nearest' });
+  }
+  const projectExercise = action(
+    '随堂预测',
+    () => {
+      scene.showPanel(true);
+      if (!testing) begin(guide.nextIncomplete());
+      else resumePractice();
+    },
+    { class: 'eq-project-practice', 'aria-controls': 'eq-side' },
+  );
   const equationName = el('strong', {});
   const relation = el('span', { class: 'eq-relation' });
   const formulaLink = action(
@@ -124,7 +142,7 @@ export function createLesson(desk, ctx) {
     () => {
       const dest = activeTab === 'theory' ? 'controls' : 'theory';
       tab(dest);
-      if (innerWidth <= 960) menu.scrollIntoView({ block: 'start' });
+      if (innerWidth <= 960) instruments.scrollIntoView({ block: 'start' });
     },
     { class: 'eq-formula-link', 'data-act': 'formula', 'aria-controls': 'eq-formulas' },
   );
@@ -193,6 +211,32 @@ export function createLesson(desk, ctx) {
       .filter((k) => solids || k !== 'parts')
       .map((k) => action(tabName[k], () => tab(k), { 'data-pane': k })),
   );
+  const tune = action(
+    '同屏调节',
+    () => {
+      if (testing) {
+        task.scrollIntoView({ block: 'start' });
+        resumePractice();
+        return;
+      }
+      if (activeTab !== 'controls' && activeTab !== 'structure') tab('controls');
+      desk.classList.add('eq-tuning');
+      scene.dockPlayback(backToModel);
+      live.scrollTop = 0;
+      backToModel.textContent = '退出同屏';
+      backToModel.focus({ preventScroll: true });
+    },
+    { class: 'eq-to-panel', 'aria-controls': 'eq-side' },
+  );
+  const backToModel = action('↑ 模型', returnToModel, { class: 'eq-to-model' });
+  const instruments = box('eq-instruments', meters, box('eq-tabbar', menu, backToModel));
+  function returnToModel() {
+    desk.classList.remove('eq-tuning');
+    scene.dockPlayback();
+    backToModel.textContent = '↑ 模型';
+    header.scrollIntoView({ block: 'start' });
+    tune.focus({ preventScroll: true });
+  }
   function tab(k) {
     activeTab = k;
     for (const [name, body] of Object.entries(panels)) body.hidden = name !== k;
@@ -268,6 +312,7 @@ export function createLesson(desk, ctx) {
     const status = current ? '已验证 ' + current + ' / ' + lesson.challenges.length : '初始算例';
     const text = finished ? '本实验的预测题已完成。试试固定一组读数，再改变一个条件。' : lesson.challenges[n].question;
     exercise.textContent = finished ? '再练习 ↻' : current ? '继续预测 →' : '随堂预测 →';
+    projectExercise.textContent = finished ? '再练习' : current ? '继续预测' : '随堂预测';
     exercise.title = text;
     exercise.setAttribute('aria-label', exercise.textContent + ' · ' + text);
     prompt.replaceChildren(
@@ -278,8 +323,13 @@ export function createLesson(desk, ctx) {
     );
   }
   function begin(i) {
-    if (!testing) savedView = scene.viewer?.view.id;
+    if (!testing) {
+      savedView = scene.viewer?.view.id;
+      savedChart = scene.charting;
+    }
     testing = true;
+    tune.textContent = '练习 ↓';
+    projectExercise.textContent = '继续练习';
     desk.classList.add('eq-guided');
     panel.hidden = compute.hidden = formulaLink.hidden = true;
     task.hidden = false;
@@ -290,6 +340,7 @@ export function createLesson(desk, ctx) {
   function endTask() {
     guide.stop();
     testing = false;
+    tune.textContent = '同屏调节';
     desk.classList.remove('eq-guided');
     panel.hidden = compute.hidden = formulaLink.hidden = false;
     task.hidden = true;
@@ -297,14 +348,17 @@ export function createLesson(desk, ctx) {
     ask();
     refresh();
     scene.update(p, r, savedView, false);
+    if (scene.charting !== savedChart) scene.toggleChart(savedChart);
     prompt.querySelector('button').focus({ preventScroll: true });
     live.scrollTop = 0;
+    if (innerWidth <= 960) prompt.scrollIntoView({ block: 'nearest' });
   }
   function message(s) {
     safety.replaceChildren();
     if (s) {
       safety.append(el('strong', {}, '保留上一次有效工况。'), s);
-      if (innerWidth > 960) live.scrollTop = 0;
+      if (innerWidth > 960 || desk.classList.contains('eq-tuning')) live.scrollTop = 0;
+      else safety.scrollIntoView({ block: 'nearest' });
     }
   }
   function adjust(k, v) {
@@ -549,13 +603,21 @@ export function createLesson(desk, ctx) {
     'eq-title',
     box('eq-name', back, el('h1', {}, lesson.name)),
     experiment ?? el('small', {}, lesson.subtitle),
+    solids && el('span', { class: 'eq-key-hint' }, '← → 切换视图'),
   );
   title.title = lesson.subtitle;
-  const header = box('eq-header', title, scene.viewNav, box('eq-actions', compute, reset));
+  const header = box('eq-header', title, scene.viewNav, box('eq-actions', tune, compute, reset, projectExercise));
   const left = box('eq-main', scene.stage, reading, formulaLink);
-  panel.append(menu, live);
+  panel.append(live);
   live.append(safety, ...Object.values(panels), overview);
-  const right = el('aside', { class: 'eq-side', 'aria-label': '数据与实验' }, meters, panel, task, prompt);
+  const right = el(
+    'aside',
+    { id: 'eq-side', class: 'eq-side', 'aria-label': '数据与实验' },
+    instruments,
+    panel,
+    task,
+    prompt,
+  );
   desk.dataset.experiment = key;
   desk.append(header, box('eq-grid', left, right), basis);
   tab('controls');
@@ -571,6 +633,9 @@ export function createLesson(desk, ctx) {
   return {
     start,
     pause() {
+      desk.classList.remove('eq-tuning');
+      scene.dockPlayback();
+      backToModel.textContent = '↑ 模型';
       guide.stop();
       scene.pause();
     },

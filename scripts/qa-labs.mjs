@@ -202,7 +202,13 @@ const run = async () => {
     }
     await $('#next').click();
     assert.match(await $('#name').textContent(), /01/);
+    assert.match(await $('#notice').textContent(), /请选择预测/);
+    assert(await page.evaluate(() => document.activeElement === document.querySelector('#options input')));
     await click('#options label');
+    await $('#list button').last().click();
+    await $('#next').click();
+    assert.match(await $('#notice').textContent(), /请填写.*读数/);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'before');
     await $('#before').fill('3.562');
     await $('#after').fill('5.86');
     await $('#why').fill('精馏段的裕量较小。');
@@ -351,7 +357,7 @@ const run = async () => {
     await click('[data-choice="1"]');
     await click('.eq-test button');
     assert.equal(await $('.eq-answer').getAttribute('data-correct'), 'true');
-    await click('.eq-question-head button');
+    await click('.eq-question-head button:not(.eq-to-model)');
     await click('[data-act=calculate]');
     await preset(1);
     assert.match(await stats(), /4\.52/);

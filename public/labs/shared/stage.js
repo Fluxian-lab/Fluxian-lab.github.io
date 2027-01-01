@@ -1,6 +1,7 @@
 import { box, el, action, svg } from './views.js';
 import { makeBoard } from './readout.js';
 const icons = {
+  layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   back: 'M12 5 5 12l7 7m-7-7h15',
   close: 'M5 5l14 14M5 19 19 5',
   book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
@@ -217,17 +218,20 @@ export function buildStage(config, key, events) {
       ),
   );
   const full = tool('全屏演示', 'fullscreen', () => toggleFull());
+  const wide = matchMedia('(min-width: 961px)');
+  const narrow = matchMedia('(max-width: 670px)');
   const chartButton = tool('曲线', 'measure', () => showChart(!charting), true);
-  const adjustButton = action(
-    '展开调节',
-    () => {
-      const visible = events.desk.classList.toggle('eq-show-panel');
-      adjustButton.textContent = visible ? '收起面板' : '展开调节';
-      adjustButton.setAttribute('aria-expanded', String(visible));
-      draw();
-    },
-    { class: 'eq-project-toggle', 'aria-expanded': 'false' },
-  );
+  function showPanel(visible) {
+    events.desk.classList.toggle('eq-show-panel', visible);
+    adjustButton.textContent = visible ? '收起面板' : '展开调节';
+    adjustButton.setAttribute('aria-expanded', String(visible));
+    draw();
+  }
+  const adjustButton = action('展开调节', () => showPanel(!events.desk.classList.contains('eq-show-panel')), {
+    class: 'eq-project-toggle',
+    'aria-controls': 'eq-side',
+    'aria-expanded': 'false',
+  });
   const reset = tool('复位', 'reset', () => {
     t = 0;
     phase = 0;
@@ -237,6 +241,15 @@ export function buildStage(config, key, events) {
     else sync();
   });
   const left = box('eq-tools', tags, solid && dims, solid && flow, solid && liquid, solid && cut, pump && jog);
+  left.id = 'eq-layers';
+  const layers = tool('图层', 'layers', () => expandLayers(!expanded()), true);
+  const expanded = () => layers.getAttribute('aria-expanded') === 'true';
+  function expandLayers(open) {
+    layers.setAttribute('aria-expanded', String(open));
+  }
+  layers.className = 'eq-layers';
+  layers.setAttribute('aria-controls', left.id);
+  expandLayers(false);
   const right = box(
     'eq-tools',
     adjustButton,
@@ -246,8 +259,9 @@ export function buildStage(config, key, events) {
     reset,
     full,
   );
-  const top = box('eq-top', left, activeNote, right);
-  const bottom = box('eq-bottom', legend, orient, box('eq-speeds', rate, play));
+  const top = box('eq-top', solid && layers, left, activeNote, right);
+  const playback = box('eq-speeds', rate, play);
+  const bottom = box('eq-bottom', legend, orient, playback);
   const quick = box('eq-quick');
   const stage = el(
     'section',
@@ -271,6 +285,16 @@ export function buildStage(config, key, events) {
   const life = new AbortController();
   const signal = life.signal;
   const listen = (obj, type, fn) => obj.addEventListener(type, fn, { signal });
+  function closeLayers(e) {
+    if (expanded() && !layers.contains(e.target) && !left.contains(e.target)) expandLayers(false);
+  }
+  listen(document, 'pointerdown', closeLayers);
+  listen(document, 'focusin', closeLayers);
+  listen(narrow, 'change', () => expandLayers(false));
+  listen(wide, 'change', () => {
+    if (level !== 'normal') placeTools();
+    if (wide.matches && events.desk.classList.contains('eq-tuning')) events.returnToModel();
+  });
   listen(document, 'visibilitychange', () => {
     last = 0;
     draw();
@@ -279,10 +303,38 @@ export function buildStage(config, key, events) {
     if (reduced.matches) setPlaying(false);
   });
   listen(document, 'keydown', (e) => {
-    if (!active) return;
+    if (!active || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && expanded()) {
+      e.preventDefault();
+      expandLayers(false);
+      layers.focus({ preventScroll: true });
+      return;
+    }
+    if (e.key === 'Escape' && events.desk.classList.contains('eq-tuning')) {
+      e.preventDefault();
+      events.returnToModel();
+      return;
+    }
     if (e.key === 'Escape' && level === 'fixed') {
       toggleFull();
       e.preventDefault();
+    }
+    // A presenter can step through the views without moving the pointer.
+    // The chart, ranges, number fields and native selects own their arrow keys.
+    if (
+      level !== 'normal' &&
+      viewer &&
+      !charting &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.shiftKey &&
+      !e.target.closest('input,select,textarea,[role="slider"],[contenteditable]') &&
+      (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+    ) {
+      e.preventDefault();
+      const n = viewer.data.views.length;
+      go((idx + n + (e.key === 'ArrowRight' ? 1 : -1)) % n);
     }
     if (e.code === 'Space' && document.activeElement === box3d.querySelector('canvas')) {
       e.preventDefault();
@@ -294,18 +346,26 @@ export function buildStage(config, key, events) {
   });
   const theme = new MutationObserver(() => draw());
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  function placeTools() {
+    const actions = events.desk.querySelector('.eq-actions');
+    if (wide.matches && level !== 'normal' && actions) {
+      actions.append(adjustButton, full);
+    } else {
+      right.prepend(adjustButton);
+      right.append(full);
+    }
+  }
   function setFull(type) {
     level = type;
     const on = type !== 'normal';
     events.desk.classList.toggle('eq-classroom', on);
-    events.desk.classList.remove('eq-show-panel');
-    adjustButton.textContent = '展开调节';
-    adjustButton.setAttribute('aria-expanded', 'false');
+    showPanel(on && events.desk.classList.contains('eq-guided'));
     stage.classList.toggle('eq-projection', on);
     full.title = on ? '退出全屏' : '全屏演示';
     full.setAttribute('aria-label', full.title);
     full.replaceChildren(icon(on ? 'exit' : 'fullscreen'));
-    if (!on) full.focus({ preventScroll: true });
+    placeTools();
+    full.focus({ preventScroll: true });
     draw();
   }
   async function toggleFull() {
@@ -334,6 +394,8 @@ export function buildStage(config, key, events) {
   }
   function showChart(on) {
     charting = on;
+    expandLayers(false);
+    layers.hidden = on || fallback;
     box3d.hidden = on;
     graph.board.hidden = !on;
     left.hidden = bottom.hidden = on || fallback;
@@ -481,7 +543,7 @@ export function buildStage(config, key, events) {
     viewer?.dispose();
     viewer = null;
     stage.classList.add('eq-flat');
-    left.hidden = orient.hidden = reset.hidden = viewNav.hidden = bottom.hidden = true;
+    layers.hidden = left.hidden = orient.hidden = reset.hidden = viewNav.hidden = bottom.hidden = true;
     right.querySelectorAll('button').forEach((b) => {
       if (![full, chartButton, adjustButton].includes(b)) b.hidden = true;
     });
@@ -586,6 +648,11 @@ export function buildStage(config, key, events) {
     go,
     chart,
     toggleChart: showChart,
+    showPanel,
+    dockPlayback(before) {
+      if (before && !bottom.hidden) before.before(playback);
+      else bottom.append(playback);
+    },
     description,
     get charting() {
       return charting;

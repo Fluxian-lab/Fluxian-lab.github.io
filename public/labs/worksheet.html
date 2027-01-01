@@ -123,6 +123,7 @@
       .navButtons,
       .menu,
       .count,
+      .explanation,
       .two {
         display: flex;
         align-items: center;
@@ -279,8 +280,13 @@
         flex: none;
         color: var(--accent);
       }
-      #prompt small {
-        display: block;
+      #question {
+        text-wrap: balance;
+      }
+      #path {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 14px;
         margin-top: 4px;
         color: var(--secondary);
         font-size: 13px;
@@ -336,6 +342,17 @@
         font-size: 14px;
         min-width: 0;
       }
+      #notice:empty {
+        display: none;
+      }
+      :where(main, #stage, fieldset) > #notice {
+        display: block;
+        margin-block: 6px;
+        color: var(--accent);
+      }
+      :where(#stage, fieldset) > #notice {
+        color: var(--warning);
+      }
       footer {
         padding-block: 18px 28px;
         align-items: flex-start;
@@ -354,7 +371,7 @@
           display: block;
           width: 100%;
           padding: 9px 6px;
-          font-size: 15px;
+          font-size: 16px;
           margin-bottom: 10px;
           min-height: 44px;
         }
@@ -365,13 +382,16 @@
         }
         header a {
           font-size: 14px;
+          display: inline-flex;
+          align-items: center;
+          min-height: 44px;
         }
         .menu {
           gap: 6px;
         }
         .menu button {
           font-size: 14px;
-          min-height: 40px;
+          min-height: 44px;
           padding: 6px 10px;
         }
         .heading {
@@ -416,7 +436,7 @@
         .two label {
           font-size: 13px;
         }
-        #notice {
+        .navButtons #notice {
           flex: 1 0 100%;
           order: 3;
         }
@@ -426,6 +446,20 @@
         }
         footer {
           font-size: 13px;
+        }
+      }
+      @media (max-width: 389px) {
+        header a span {
+          display: none;
+        }
+        .heading {
+          margin-block: 10px;
+        }
+        #prompt {
+          margin-block: 12px;
+        }
+        fieldset {
+          margin-top: 12px;
         }
       }
       @page {
@@ -488,7 +522,7 @@
   </head>
   <body>
     <header>
-      <a href="index.html" target="_blank" rel="noopener noreferrer">FLUXIAN-LAB · 实验室 ↗</a>
+      <a href="index.html" target="_blank" rel="noopener noreferrer"><span>FLUXIAN-LAB ·&nbsp;</span>实验室 ↗</a>
       <div class="menu"><button id="export">下载记录</button><button id="print">打印 / PDF</button></div>
     </header>
     <main>
@@ -503,7 +537,7 @@
         <nav id="list" aria-label="选择观察题"></nav>
         <select id="choice" aria-label="选择观察题"></select>
         <article id="stage">
-          <div class="count"><span id="name"></span><span id="saved"></span></div>
+          <div class="count"><span id="name"></span></div>
           <h2 id="question" tabindex="-1"></h2>
           <fieldset>
             <legend>我的预测</legend>
@@ -512,7 +546,7 @@
           <div id="prompt">
             <div>
               <p id="instruction"></p>
-              <small id="path"></small>
+              <small id="path"><span id="route"></span> <span id="metric"></span></small>
             </div>
             <a class="button" target="_blank" rel="noopener noreferrer" id="open">打开实验 ↗</a>
           </div>
@@ -527,15 +561,14 @@
             /></label>
           </div>
           <p id="invalid" role="alert"></p>
-          <label
-            >我的解释<textarea
-              rows="2"
-              id="why"
-              maxlength="180"
-              autocomplete="off"
-              placeholder="哪些条件保持不变？读数的变化说明了什么？"
-            ></textarea>
-          </label>
+          <div class="explanation"><label for="why">我的解释</label><span id="saved" role="status"></span></div>
+          <textarea
+            rows="2"
+            id="why"
+            maxlength="180"
+            autocomplete="off"
+            placeholder="哪些条件保持不变？读数的变化说明了什么？"
+          ></textarea>
           <div class="navButtons">
             <button id="prev">上一题</button><span id="notice" role="status"></span
             ><button id="next" class="primary">下一题 →</button>

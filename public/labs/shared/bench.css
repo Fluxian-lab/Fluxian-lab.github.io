@@ -1097,6 +1097,10 @@
 body:has(.eq-projection) {
   overflow: hidden;
 }
+/* The site header and footer each have their own stacking context. */
+body:has(.eq-classroom, .eq-tuning) .sa-shell > :is(.sa-nav, .sa-footer, .skip-link) {
+  display: none;
+}
 .eq-desk .eq-stage.eq-projection {
   position: fixed;
   inset: 0;
@@ -1959,8 +1963,14 @@ body:has(.eq-projection) {
   .eq-desk .eq-top .eq-tools button[title='盘车 15°'] svg {
     display: block;
   }
-  .eq-desk .eq-pin small {
-    display: none;
+  .eq-desk button.eq-pin {
+    padding: 3px 4px;
+    line-height: 1.28;
+  }
+  .eq-desk button.eq-pin small {
+    font-size: 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .eq-desk .eq-orient button {
     padding-inline: 5px;
@@ -2080,8 +2090,16 @@ body:has(.eq-projection) {
   color: var(--muted);
   text-align: center;
 }
-.eq-desk button.eq-project-toggle {
+.eq-desk button.eq-project-toggle,
+.eq-desk .eq-key-hint,
+.eq-desk .eq-actions :is(.eq-project-practice, .eq-to-panel),
+.eq-desk .eq-to-model,
+.eq-desk .eq-layers,
+.eq-guided .eq-tabbar {
   display: none;
+}
+.eq-instruments {
+  flex: none;
 }
 .eq-desk.eq-classroom {
   position: fixed;
@@ -2121,23 +2139,116 @@ body:has(.eq-projection) {
   max-height: 59dvh;
 }
 @media (min-width: 961px) {
-  .eq-classroom button.eq-project-toggle {
+  .eq-desk.eq-classroom {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .eq-desk.eq-classroom .eq-header {
+    display: flex;
+    padding-inline: clamp(12px, 1.5vw, 32px);
+    min-height: clamp(60px, 7dvh, 84px);
+    background: var(--eq-panel);
+    border-bottom: 1px solid var(--eq-line);
+    gap: 8px;
+  }
+  .eq-desk.eq-classroom
+    :is(.eq-back, .eq-title small, .eq-experiments, [data-act='calculate'], [data-act='restore'], .eq-full-nav),
+  .eq-desk.eq-classroom.eq-show-panel :is(.eq-quick, .eq-actions .eq-project-practice) {
+    display: none;
+  }
+  .eq-desk.eq-classroom .eq-title {
+    flex: 0 0 auto;
+  }
+  .eq-classroom .eq-key-hint {
+    display: block;
+    font-size: clamp(13px, 0.95vw, 18px);
+    color: var(--muted);
+  }
+  .eq-classroom:has(.eq-flat, .eq-board:not([hidden])) .eq-key-hint {
+    display: none;
+  }
+  .eq-desk.eq-classroom .eq-header .eq-views {
+    max-width: 54vw;
+    gap: 2px;
+  }
+  .eq-desk.eq-classroom .eq-header .eq-views button {
+    font-size: clamp(15px, 1.25vw, 24px);
+    padding-inline: 3px;
+  }
+  .eq-desk.eq-classroom .eq-actions button {
+    font-size: clamp(15px, 1.16vw, 22px);
+    min-height: 42px;
+    padding: 5px 10px;
+    color: var(--text);
+    background: var(--eq-subtle);
+  }
+  .eq-desk.eq-classroom .eq-actions [title='退出全屏']::after {
+    content: '退出全屏';
+  }
+  .eq-desk.eq-classroom .eq-actions .eq-project-practice {
+    display: inline-flex;
+    background: var(--accent);
+    color: var(--primary-ink);
+  }
+  .eq-desk.eq-classroom button.eq-project-toggle {
     display: inline-flex;
   }
   .eq-classroom.eq-show-panel .eq-grid {
-    grid-template-columns: minmax(0, 1fr) clamp(325px, 28vw, 445px);
+    grid-template-columns: minmax(0, 1fr) clamp(342px, 31vw, 495px);
   }
-  .eq-classroom.eq-show-panel .eq-summary,
-  .eq-classroom.eq-show-panel .eq-full-note {
-    display: none;
+  .eq-classroom .eq-quick {
+    grid-template-columns: minmax(0, 1fr) minmax(395px, 38%);
+    gap: 2vw;
+    padding-block: 6px;
   }
-  .eq-classroom.eq-show-panel .eq-full-nav {
-    grid-column: 1/-1;
-  }
-  .eq-classroom.eq-show-panel .eq-quick {
+  .eq-classroom .eq-full-note {
     order: -1;
-    border-top: 0;
-    border-bottom: 1px solid var(--eq-line);
+    grid-column: auto;
+    text-align: left;
+    padding: 4px 0;
+    font-size: clamp(16px, 1.34vw, 25px);
+    line-height: 1.5;
+  }
+  .eq-classroom .eq-summary {
+    justify-content: space-around;
+    margin: 0;
+    gap: 10px;
+    border-left: 1px solid var(--eq-line);
+    padding-left: 1vw;
+  }
+  .eq-desk.eq-classroom .eq-measure strong {
+    font-size: clamp(22px, 2vw, 36px);
+    line-height: 1.45;
+  }
+  .eq-desk.eq-classroom .eq-measure :is(small, span) {
+    font-size: clamp(14px, 1vw, 19px);
+  }
+  .eq-desk.eq-classroom button.eq-pin {
+    font-size: clamp(16px, 1.22vw, 24px);
+    font-weight: 600;
+  }
+  .eq-desk.eq-classroom .eq-pin small {
+    font-size: clamp(14px, 1.08vw, 21px);
+    color: var(--text);
+  }
+  .eq-desk.eq-classroom
+    :is(
+      .eq-tabs button,
+      .eq-question-head,
+      .eq-choices button,
+      .eq-practice p,
+      .eq-delta,
+      .eq-answer strong,
+      .eq-label label,
+      .eq-precise
+    ) {
+    font-size: clamp(16px, 1.18vw, 23px);
+  }
+  .eq-desk.eq-classroom .eq-practice h3 {
+    font-size: clamp(20px, 1.5vw, 28px);
+  }
+  .eq-desk.eq-classroom :is(.eq-guide, .eq-description) {
+    max-width: 100%;
   }
   .eq-classroom.eq-show-panel .eq-scope {
     display: none;
@@ -2145,26 +2256,31 @@ body:has(.eq-projection) {
   .eq-classroom .eq-side {
     border-radius: 0;
   }
-  .eq-classroom.eq-show-panel .eq-prompt span,
-  .eq-classroom.eq-show-panel .eq-headline,
-  .eq-classroom .eq-label,
-  .eq-classroom .eq-practice p {
-    font-size: clamp(15px, 1.08vw, 20px);
+  .eq-classroom.eq-guided .eq-prompt {
+    display: none;
+  }
+  .eq-desk.eq-classroom .eq-stage .eq-tools button {
+    font-size: clamp(14px, 1.1vw, 20px);
+  }
+  .eq-desk:not(.eq-classroom) .eq-top button[title='全屏演示']::after {
+    content: '投影';
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .eq-desk:not(.eq-classroom) .eq-top button[title='全屏演示'] {
+    width: auto;
+    gap: 4px;
+    padding-inline: 6px;
   }
 }
 @media (max-width: 1350px) {
-  .eq-classroom.eq-show-panel .eq-tools button {
-    font-size: 13px;
-  }
-  .eq-classroom.eq-show-panel .eq-tools button:has(span) svg {
+  .eq-classroom.eq-show-panel .eq-tools button:has(span) svg,
+  .eq-desk.eq-classroom .eq-header .eq-views svg {
     display: none;
   }
 }
 @media (max-width: 1120px) {
-  .eq-classroom.eq-show-panel .eq-full-nav button {
-    font-size: 13px;
-  }
-  .eq-classroom.eq-show-panel .eq-full-nav svg {
+  .eq-desk.eq-classroom .eq-actions [title='退出全屏'] svg {
     display: none;
   }
   .eq-desk .eq-tools button {
@@ -3297,19 +3413,297 @@ body:has(.eq-projection) {
     display: none;
   }
 }
-@media (max-width: 445px) {
-  .eq-desk .eq-top .eq-tools button[title='盘车 15°'] span {
+#lab-menu {
+  display: none;
+}
+@media (max-width: 649px) {
+  .sa-nav.fx-masthead:has(#lab-menu) {
+    min-height: 49px;
+    padding-block: max(2px, env(safe-area-inset-top)) 2px;
+    gap: 0;
+  }
+  .sa-nav:has(#lab-menu[aria-expanded='false']) #lab-links {
     display: none;
   }
-  .eq-desk .eq-top .eq-tools button[title='盘车 15°'] svg {
+  #lab-menu {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 44px;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+  }
+  #lab-menu::before {
+    content: '';
+    width: 16px;
+    height: 1.5px;
+    background: currentColor;
+    box-shadow:
+      0 5px currentColor,
+      0 -5px currentColor;
+  }
+  #lab-menu[aria-expanded='true'] {
+    color: var(--accent);
+  }
+}
+@media (max-width: 380px) {
+  .sa-nav:has(#lab-menu) .sa-brand .brand-name {
+    --brand-name-tracking: 0.015em;
+    --brand-name-size: 0.61rem;
+  }
+  .sa-nav:has(#lab-menu) .fx-header-tools > :is(a, button, #lab-menu) {
+    min-width: 34px;
+    width: 34px;
+    padding: 0;
+  }
+}
+/* Keep the current measurements, the tabs and the way back together. */
+@media (max-width: 960px) {
+  body:has(.eq-desk:not([hidden])) .sa-nav.fx-masthead {
+    position: relative;
+  }
+  .eq-desk .eq-instruments {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--eq-panel);
+  }
+  .eq-desk .eq-meters {
+    position: static;
+  }
+  .eq-desk:not(.eq-guided) .eq-tabbar {
+    display: flex;
+    border-bottom: 1px solid var(--eq-line);
+  }
+  .eq-desk .eq-tabs {
+    flex: 1;
+    border-bottom: 0;
+    min-width: 0;
+  }
+  .eq-desk .eq-tabs button {
+    padding-inline: 0;
+    min-height: 42px;
+    font-size: 14px;
+  }
+  .eq-desk .eq-actions .eq-to-panel,
+  .eq-desk .eq-to-model {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+    font-size: 14px;
+    padding-inline: 7px;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+  .eq-desk .eq-to-model {
+    border-radius: 0;
+    border-left: 1px solid var(--eq-line);
+    font-size: 13px;
+  }
+  .eq-desk .eq-question-head .eq-to-model {
+    border-left: 0;
+  }
+  .eq-desk .eq-question-head button:first-of-type {
+    margin-left: auto;
+  }
+  .eq-desk .eq-actions button[data-act] {
+    min-height: 40px;
+  }
+  .eq-desk .eq-name .eq-back {
+    width: 30px;
+    min-height: 38px;
+  }
+  .eq-desk .eq-title .eq-experiments button {
+    min-height: 34px;
+    min-width: 40px;
+    font-size: 13px;
+  }
+  .eq-desk .eq-views button {
+    min-height: 40px;
+  }
+  .eq-desk .eq-speeds select,
+  .eq-desk .eq-control select,
+  .eq-desk .eq-example select {
+    font-size: 16px;
+    min-height: 38px;
+  }
+  .eq-desk .eq-speeds button {
+    width: 40px;
+    height: 40px;
+  }
+  .eq-desk :is(.eq-control input[type='range'], .eq-test input[type='range']) {
+    min-height: 36px;
+    touch-action: pan-y;
+  }
+  .eq-desk .eq-precise {
+    min-height: 34px;
+    min-width: 40px;
+  }
+  .eq-desk :is(.eq-prompt, .eq-practice, .eq-lenses, .eq-subtasks) button {
+    min-height: 40px;
+  }
+  .eq-desk .eq-practice {
+    scroll-margin-top: 85px;
+  }
+  .eq-desk :is(.eq-finish, .eq-test button, .eq-choices) {
+    scroll-margin-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .eq-desk .eq-live :is(input, select, button, .eq-message) {
+    scroll-margin-top: 132px;
+  }
+  /* Reuse the same scene and form. Only the form scrolls during a live adjustment. */
+  html:has(.eq-tuning),
+  body:has(.eq-tuning) {
+    overflow: hidden;
+  }
+  .eq-desk.eq-tuning {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    height: 100dvh;
+    background: var(--eq-panel);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .eq-tuning :is(.eq-header, .eq-observation, .eq-formula-link, .eq-prompt, .eq-top, .eq-bottom, .eq-speeds select) {
+    display: none;
+  }
+  .eq-desk.eq-tuning .eq-grid {
+    display: grid;
+    grid-template: clamp(170px, 36dvh, 355px) minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+  }
+  .eq-desk.eq-tuning .eq-main {
+    display: flex;
+    border: 0;
+  }
+  .eq-desk.eq-tuning .eq-main .eq-stage {
+    height: 100%;
+    min-height: 0;
+    border: 0;
+  }
+  .eq-desk.eq-tuning .eq-main .eq-stage:has(.eq-board:not([hidden])) {
+    min-height: 0;
+  }
+  .eq-desk.eq-tuning .eq-board {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .eq-desk.eq-tuning .eq-board > p {
+    display: none;
+  }
+  .eq-desk.eq-tuning .eq-board .lb-plot {
+    margin: 0;
+  }
+  .eq-desk.eq-tuning .eq-board .lb-chart {
+    min-height: 0;
+  }
+  .eq-desk.eq-tuning .eq-board .lb-readout {
+    padding: 3px;
+    line-height: 1.35;
+  }
+  .eq-desk.eq-tuning .eq-speeds {
+    margin-inline: 3px 5px;
+    background: transparent;
+    padding: 0;
+  }
+  .eq-desk.eq-tuning .eq-speeds button {
+    width: 36px;
+    height: 36px;
+  }
+  .eq-desk.eq-tuning .eq-tabs button {
+    font-size: 13px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .eq-desk.eq-tuning .eq-side {
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    border-inline: 0;
+    overflow: hidden;
+  }
+  .eq-tuning .eq-panel {
+    flex: 1;
+    min-height: 0;
+  }
+  .eq-desk.eq-tuning .eq-live {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 9px 14px 22px;
+  }
+  .eq-desk.eq-tuning .eq-live :is(input, select, button) {
+    scroll-margin-top: 8px;
+  }
+  .eq-desk.eq-tuning .eq-meters {
+    padding-block: 5px 8px;
+  }
+  .eq-desk.eq-tuning .eq-to-model {
+    background: var(--eq-tint);
+  }
+}
+@media (max-width: 960px) and (orientation: portrait) {
+  .eq-desk.eq-tuning .eq-grid:has(.eq-board:not([hidden])) {
+    grid-template-rows: clamp(245px, 42dvh, 390px) minmax(0, 1fr);
+  }
+}
+@media (min-width: 580px) and (max-width: 960px) and (orientation: landscape) {
+  .eq-desk.eq-tuning .eq-grid {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 42vw, 400px);
+  }
+  .eq-desk.eq-tuning .eq-live:has(.eq-overview:not([hidden])) {
     display: block;
   }
-  .eq-desk .eq-top .eq-tools button {
-    padding-inline: 2px;
-    min-width: 27px;
+  .eq-desk.eq-tuning .eq-overview {
+    margin-top: 8px;
+    padding: 8px 0;
+    border-left: 0;
   }
-  .eq-desk .eq-top .eq-tools:last-child button {
-    min-width: 24px;
+}
+@media (max-width: 670px) {
+  .eq-desk .eq-top {
+    z-index: 5;
+    padding: 6px 5px 2px;
+  }
+  .eq-desk .eq-top .eq-layers {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 41px;
+    padding: 0 9px;
+    background: var(--eq-glass);
+    color: var(--text);
+  }
+  .eq-desk .eq-layers[aria-expanded='true'] {
+    color: var(--accent);
+    background: var(--eq-tint);
+  }
+  .eq-desk .eq-top .eq-layers + .eq-tools {
+    display: none;
+    position: absolute;
+    inset: calc(100% + 2px) auto auto 5px;
+    width: min(300px, calc(100% - 10px));
+    padding: 5px;
+    gap: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--eq-panel);
+    border-radius: 6px;
+    border: 1px solid var(--eq-line);
+  }
+  .eq-desk .eq-top .eq-layers[aria-expanded='true'] + .eq-tools {
+    display: grid;
+  }
+  .eq-desk .eq-top .eq-tools button {
+    min-height: 41px;
+    min-width: clamp(38px, 10.6vw, 44px);
+    padding: 0 3px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .eq-desk .eq-top #eq-layers button svg {
+    display: block;
   }
   .eq-desk .eq-top .eq-tools:last-child button[title='曲线'] {
     margin-right: 0;
@@ -3317,24 +3711,32 @@ body:has(.eq-projection) {
   .eq-desk .eq-top .eq-tools:last-child button[title='曲线']:after {
     display: none;
   }
-  .eq-desk .eq-top {
-    padding-inline: 4px;
+  .eq-desk .eq-orient button {
+    min-height: 38px;
+    min-width: 38px;
+  }
+  .eq-desk .eq-top .eq-scope {
+    display: none;
+  }
+  .eq-desk .eq-stage:not(.eq-projection, .eq-flat) {
+    height: clamp(338px, 47svh, 485px);
   }
 }
-@media (max-width: 349px) {
-  .eq-desk .eq-top .eq-tools button {
-    min-width: 24px;
-    letter-spacing: -0.3px;
-    padding-inline: 1px;
-    font-size: 11px;
+@media (max-width: 374px) {
+  .eq-desk .eq-actions :is(button[data-act], .eq-to-panel) {
+    font-size: 12px;
+    padding-inline: 4px;
   }
-  .eq-desk .eq-top .eq-tools:last-child button {
-    min-width: 22px;
+  .eq-desk .eq-title h1 {
+    font-size: 16px;
   }
-  .eq-desk .eq-top .eq-tools:last-child button[title='曲线'] svg {
-    display: block;
+  .eq-desk .eq-name .eq-back {
+    width: 24px;
   }
-  .eq-desk .eq-top .eq-tools:last-child button[title='曲线'] span {
-    display: none;
+  .eq-desk .eq-tabs button {
+    font-size: 13px;
+  }
+  .eq-desk .eq-orient button {
+    padding-inline: 4px;
   }
 }

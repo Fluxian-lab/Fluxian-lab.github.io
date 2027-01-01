@@ -25,9 +25,55 @@ const { item } = Astro.props;
   </div>
   <script>
     import { mountOnPage } from '../../lib/pageLifecycle';
+
+    function compactNavigation(signal: AbortSignal) {
+      const mast = document.querySelector('.sa-nav');
+      const nav = mast?.querySelector<HTMLElement>('.primary-nav');
+      const tools = mast?.querySelector('.fx-header-tools');
+      if (!nav || !tools || !mast) return;
+      const button = document.createElement('button');
+      const mobile = matchMedia('(max-width: 649px)');
+      button.type = 'button';
+      button.id = 'lab-menu';
+      button.setAttribute('aria-label', '站点导航');
+      nav.id = 'lab-links';
+      button.setAttribute('aria-controls', nav.id);
+      tools.append(button);
+      function setMenu(open: boolean) {
+        button.setAttribute('aria-expanded', String(open));
+      }
+      setMenu(false);
+      button.addEventListener('click', (event) => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        setMenu(open);
+        if (open && !event.detail) nav.querySelector('a')?.focus();
+      });
+      const dismiss = (event: Event) => {
+        if (event.target instanceof Node && !mast.contains(event.target)) setMenu(false);
+      };
+      document.addEventListener('pointerdown', dismiss, { signal });
+      document.addEventListener('focusin', dismiss, { signal });
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape' && button.getAttribute('aria-expanded') === 'true') {
+            event.preventDefault();
+            setMenu(false);
+            button.focus({ preventScroll: true });
+          }
+        },
+        { signal },
+      );
+      mobile.addEventListener('change', () => setMenu(false), { signal });
+      signal.addEventListener('abort', () => {
+        nav.removeAttribute('id');
+        button.remove();
+      });
+    }
     mountOnPage(async (signal) => {
       const root = document.querySelector<HTMLElement>('#lab-bench');
       if (!root || !['heat-exchanger', 'unit-operations'].includes(root.dataset.lab ?? '')) return;
+      compactNavigation(signal);
       const url = new URL('/labs/' + root.dataset.lab + '/app.js', location.origin).href;
       try {
         const app = await import(/* @vite-ignore */ url);

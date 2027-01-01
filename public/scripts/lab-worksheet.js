@@ -136,8 +136,14 @@ const web = location.protocol !== 'file:';
 if (web) document.querySelector('header a').setAttribute('href', '/labs/');
 const byId = (id) => document.getElementById(id);
 const text = (id, value) => {
-  byId(id).textContent = value;
+  const node = byId(id);
+  if (node.textContent !== value) node.textContent = value;
 };
+function notifyBefore(anchor, message) {
+  const notice = byId('notice');
+  if (anchor.previousElementSibling !== notice) anchor.before(notice);
+  text('notice', message);
+}
 const add = (tag, parent, value) => {
   const item = document.createElement(tag);
   if (value !== undefined) item.textContent = value;
@@ -227,7 +233,8 @@ function update() {
     invalid = invalid || bad;
   }
   text('invalid', invalid ? '读数只填数字，单位见上方。' : '');
-  text('notice', count === tasks.length ? '已完成全部记录，请下载保存。' : '');
+  if (count === tasks.length) notifyBefore(byId('next'), '已完成全部记录，请下载保存。');
+  else text('notice', '');
   text('next', current < tasks.length - 1 ? '下一题 →' : count === tasks.length ? '下载记录' : '查看未填项');
 }
 function display(i, focus) {
@@ -251,7 +258,8 @@ function display(i, focus) {
     l.append('ABC'[j] + '　' + v);
   });
   text('instruction', q.instruction);
-  text('path', (q.tower ? '随堂预测' : '先预测 → ' + q.title) + '　·　记录' + q.metric);
+  text('route', q.tower ? '随堂预测' : '随堂预测 → ' + q.title);
+  text('metric', '记录' + q.metric);
   byId('open').setAttribute('href', web ? '/labs/' + q.link.replace('index.html', '') : q.link);
   for (let k = 0; k < 2; k++) text('label' + k, q.labels[k] + (q.unit ? ' / ' + q.unit : ''));
   for (const k of ['before', 'after', 'why']) byId(k).value = r[k];
@@ -275,8 +283,24 @@ byId('next').onclick = () => {
   if (current < tasks.length - 1) return display(current + 1, true);
   const missing = entries.findIndex((r) => !complete(r));
   if (missing < 0) return save();
-  display(missing, true);
-  text('notice', '请选择预测并填写两项读数和解释。');
+  display(missing, false);
+  const r = entries[missing];
+  const prefix = number(missing) + ' ' + tasks[missing].name + ' · ';
+  let target;
+  if (r.prediction < 0) {
+    target = byId('options').querySelector('input');
+    notifyBefore(byId('options'), prefix + '请选择预测。');
+  } else if (!isNumber(r.before) || !isNumber(r.after)) {
+    const index = isNumber(r.before) ? 1 : 0;
+    target = byId(index ? 'after' : 'before');
+    const verb = target.value.trim() ? '请更正' : '请填写';
+    notifyBefore(target.closest('.two'), prefix + verb + tasks[missing].labels[index] + '读数。');
+  } else {
+    target = byId('why');
+    notifyBefore(document.querySelector('.explanation'), prefix + '请用自己的话说明原因。');
+  }
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'center' });
 };
 byId('choice').onchange = (e) => display(Number(e.target.value), true);
 function output() {
@@ -322,7 +346,7 @@ function output() {
   }
   return lines.join('\r\n');
 }
-function save() {
+function save(anchor = byId('next')) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob(['\ufeff', output()], { type: 'text/plain;charset=utf-8' }));
   link.download = '化工原理_随堂观察记录.txt';
@@ -330,9 +354,9 @@ function save() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-  text('notice', '已生成记录，请确认文件保存成功。');
+  notifyBefore(anchor, '已生成记录，请确认文件保存成功。');
 }
-byId('export').onclick = save;
+byId('export').onclick = () => save(document.querySelector('.heading'));
 byId('print').onclick = () => window.print();
 window.addEventListener('beforeprint', output);
 display(current, false);

@@ -142,11 +142,172 @@ async function exercise(page, lesson) {
   await click(flag('流动'));
   await click('[data-act=practice]');
   assert((await get('.eq-practice h3').innerText()).includes(question));
-  await click('.eq-question-head button');
+  await click('.eq-question-head button:not(.eq-to-model)');
   assert.deepEqual(await get('.eq-meters strong').allTextContents(), original);
   await page.mouse.move(2, 2);
   await wait(page);
   await page.screenshot({ path: resolve(dest, key + '-student.png') });
+}
+// Check the user's viewport before the next action. Locator.click() would scroll a
+// missing control into view and mask a covered button or a verdict below the fold.
+async function inReach(locator, name) {
+  const bounds = await locator.evaluate((el) => {
+    const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+    if (left >= -1 && top >= -1 && right <= innerWidth + 1 && bottom <= innerHeight + 1 && el.contains(hit))
+      return null;
+    return { left, right, top, bottom, hit: hit?.nodeName, element: el.className || el.id };
+  });
+  assert.equal(bounds, null, name + ' is out of reach: ' + JSON.stringify(bounds));
+}
+async function checkLessonFlow(page, slug) {
+  const tower = slug === 'distillation';
+  const first = (selector) => page.locator(selector).first();
+  const key = (a, b) => first(tower ? a : b);
+  const ready = key('#stage:not([data-sighting]) canvas', '.eq-pin:visible');
+  const quiz = key('#projectQuiz', '.eq-project-practice');
+  const choice = key('[data-prediction="0"]', '[data-choice="0"]');
+  const verify = key('[data-load="2"]', '.eq-test button');
+  const answer = key('#trialFeedback[data-correct]', '.eq-answer[data-correct]');
+  const end = key('#trialDone', '.eq-finish .eq-cta');
+  const leave = key('#trialDone', '.eq-question-head button:not(.eq-to-model)');
+  const readings = page.locator(tower ? '#metrics b' : '.eq-meters strong');
+  const values = () => readings.allTextContents();
+  const field = key('#panel input[type=range]:visible', '.eq-setup input[type=range]:visible');
+  const goBack = key('#toModel', '.eq-to-model');
+  const nav = page.locator(tower ? '#nav button' : '.eq-views button');
+  const active = () => key('#nav button.active', '.eq-views button[aria-pressed=true]').innerText();
+  const project = key('body.fx-project', '.eq-classroom');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(origin + '/labs/' + slug + '/', { waitUntil: 'domcontentloaded' });
+  await ready.waitFor();
+  await wait(page);
+  const baseline = await values();
+  assert.equal(baseline.length, 3);
+  await key('#full', '[title="全屏演示"]').click();
+  await project.waitFor();
+  await wait(page);
+  await inReach(quiz, slug + ' projector quiz');
+  assert.equal(await nav.count(), 6);
+  for (const item of await nav.all()) await inReach(item, slug + ' projector view');
+  const initialView = await active();
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await active(), initialView);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await active(), initialView);
+  await quiz.click();
+  await wait(page);
+  await inReach(choice, slug + ' prediction');
+  await choice.click();
+  await verify.click();
+  await answer.waitFor();
+  await wait(page);
+  await inReach(end, slug + ' projector result');
+  await page.screenshot({ path: resolve(dest, slug + '-lesson.png') });
+  await leave.click();
+  assert.deepEqual(await values(), baseline, slug + ' practice changed free exploration');
+  await field.focus();
+  const view = await active();
+  await field.press('ArrowLeft');
+  assert.equal(await active(), view, 'The presenter shortcut must not override a slider');
+  await page.keyboard.press('Escape');
+  await project.waitFor({ state: 'detached' });
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await wait(page);
+  const menu = key('#siteMenu', '#lab-menu');
+  await menu.tap();
+  await inReach(first('.primary-nav a'), slug + ' main navigation');
+  await menu.tap();
+  const layers = key('#layerMenu', '.eq-layers');
+  await inReach(layers, slug + ' layer menu');
+  await layers.tap();
+  const tag = key('#switches [data-key=labels]', '#eq-layers [title=标注]');
+  await inReach(tag, slug + ' layer switch');
+  await tag.tap();
+  assert.equal(await tag.getAttribute('aria-pressed'), 'false');
+  await tag.tap();
+  await layers.tap();
+  await key('#toParams', '.eq-to-panel').tap();
+  await wait(page);
+  const canvas = key('#stage canvas', '.eq-world canvas');
+  await inReach(goBack, slug + ' return');
+  await inReach(field, slug + ' first slider');
+  await inReach(readings.first(), slug + ' live measurement');
+  const collision = await page.evaluate(() => {
+    const tags = [...document.querySelectorAll('.eq-pin, #tags .tag')]
+      .filter((node) => node.offsetWidth && getComputedStyle(node).visibility === 'visible')
+      .map((node) => node.getBoundingClientRect());
+    if (tags.length < 2) return 'not enough annotations';
+    for (const [i, a] of tags.entries()) {
+      for (const b of tags.slice(i + 1)) {
+        if (
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+        )
+          return 'annotations overlap';
+      }
+    }
+    return null;
+  });
+  assert.equal(collision, null, slug + ' compact labels');
+  const box = await canvas.boundingBox();
+  assert(box?.y >= -1 && box.height >= 150 && box.y + box.height < (await field.boundingBox()).y, slug + ' split view');
+  const previous = await values();
+  const grip = await field.boundingBox();
+  const client = await page.context().newCDPSession(page);
+  for (const [type, ratio] of [
+    ['touchStart', 0.51],
+    ['touchMove', 0.59],
+    ['touchMove', 0.68],
+    ['touchEnd', null],
+  ]) {
+    const touchPoints = ratio === null ? [] : [{ x: grip.x + grip.width * ratio, y: grip.y + grip.height / 2 }];
+    await client.send('Input.dispatchTouchEvent', { type, touchPoints });
+  }
+  await client.detach();
+  await wait(page);
+  assert.notDeepEqual(await values(), previous, slug + ' drag did not update readings');
+  const adjusted = await values();
+  await page.screenshot({ path: resolve(dest, slug + '-tuning.png') });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await wait(page);
+  await inReach(goBack, slug + ' rotated exit');
+  assert.deepEqual(await values(), adjusted);
+  if (!tower) {
+    await goBack.tap();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await first('[title=曲线]').tap();
+    await first('.eq-to-panel').tap();
+    await wait(page);
+    const chart = first('.eq-board .lb-chart');
+    const readout = first('.eq-board .lb-readout');
+    await inReach(chart, slug + ' compact chart');
+    await inReach(readout, slug + ' compact chart reading');
+    await inReach(first('.eq-example select'), slug + ' select below the plot');
+    const curve = await chart.boundingBox();
+    const bar = await first('.eq-instruments').boundingBox();
+    const valueBox = await readout.boundingBox();
+    assert(curve.height >= 100 && valueBox.y + valueBox.height <= bar.y + 1, 'chart obscured by the meter bar');
+    await chart.tap({ position: { x: curve.width * 0.24, y: curve.height / 2 } });
+    await page.screenshot({ path: resolve(dest, slug + '-chart-tuning.png') });
+    await goBack.tap();
+    await first('[title=返回设备]').tap();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await wait(page);
+  if (tower) await goBack.tap();
+  await key('#predictLoad', '[data-act=practice]').tap();
+  await key('#trialShow', '.eq-question-head .eq-to-model').tap();
+  await key('#toParams', '.eq-to-panel').tap();
+  await choice.tap();
+  await verify.tap();
+  await answer.waitFor();
+  await wait(page);
+  await inReach(end, slug + ' next step after mobile verification');
+  await leave.tap();
+  assert.deepEqual(await values(), adjusted, slug + ' failed to restore the student settings');
+  console.log(slug, 'projector, keyboard, fallback, layer menu, real touch drag, rotation and practice passed');
 }
 async function run() {
   await mkdir(dest, { recursive: true });
@@ -155,8 +316,8 @@ async function run() {
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
     ...(published && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}),
   });
-  async function newWindow(disconnected = false) {
-    const page = await browser.newPage(settings);
+  async function newWindow(disconnected = false, options = {}) {
+    const page = await browser.newPage({ ...settings, ...options });
     page.setDefaultTimeout(published ? 35000 : 15000);
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -175,6 +336,12 @@ async function run() {
     return page;
   }
   try {
+    const lessonPage = await newWindow(false, { hasTouch: true, isMobile: true });
+    await lessonPage.addInitScript(() => {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
+    });
+    for (const slug of ['distillation', ...lessons.map(([id]) => id)]) await checkLessonFlow(lessonPage, slug);
+    await lessonPage.close();
     for (const lesson of lessons) {
       const [slug, key] = lesson;
       const page = await newWindow();
@@ -201,7 +368,7 @@ async function run() {
       await offline.locator('[data-choice="0"]').click();
       await offline.locator('.eq-test button').click();
       await offline.locator('.eq-answer strong').waitFor();
-      await offline.locator('.eq-question-head button').click();
+      await offline.getByRole('button', { name: '退出练习', exact: true }).click();
       await offline.locator('[data-act=calculate]').click();
       await offline.locator('.lb-stats').waitFor();
       await offline.close();
