@@ -1833,23 +1833,25 @@ body.noModel>main { display:block; height:auto; min-height:0 }
  body main #modelPanel footer button{min-height:40px}
  #modelPanel #panel :is(input,select,button,output){scroll-margin-top:136px}
  #loadTrial .trialFinish{scroll-margin-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media screen and (max-width:860px), screen and (max-width:960px) and (max-height:540px){
  html:has(.fx-tuning){overflow:hidden}
  body.fx-tuning>header,body.fx-tuning :is(.sa-nav,#quick,#modelGuide,#explain,#modelPanel footer,#stage .tools,#lenses,#legend,#speed,#precisionBar){display:none!important}
- body.fx-tuning>main{display:grid;position:fixed;inset:0;z-index:1000;background:var(--surface);grid-template:clamp(170px,36dvh,355px) minmax(0,1fr)/minmax(0,1fr);width:100%;height:100dvh;gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
- body.fx-tuning main :is(article,#modelPanel){border:0;border-radius:0;position:static;max-height:none;min-height:0;overflow:hidden}
+ body.fx-tuning>main{display:grid;align-items:stretch;position:fixed;inset:0;z-index:1000;background:var(--surface);grid-template:clamp(170px,36dvh,355px) minmax(0,1fr)/minmax(0,1fr);width:100%;height:100dvh;gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ body.fx-tuning main :is(article,#modelPanel){margin:0;border:0;border-radius:0;position:static;max-height:none;min-height:0;overflow:hidden}
  body.fx-tuning main #stage{height:100%;min-height:0;flex:1}
  body.fx-tuning #stage .actions{display:none}
  body.fx-tuning .labSections{gap:0;align-items:center}
  body.fx-tuning .labSections #play{width:36px;height:36px;margin-inline:3px 5px}
  body.fx-tuning .labSections #tabs button{min-width:0;white-space:nowrap}
- body.fx-tuning #toModel{padding-inline:6px}
+ body.fx-tuning #toModel{padding-inline:6px;font-size:13px;min-height:40px;white-space:nowrap}
  body.fx-tuning #modelPanel #panel{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0}
  body.fx-tuning #modelPanel #panel :is(input,select,button,output){scroll-margin-top:8px}
  body.fx-tuning .summary{padding-block:5px 8px;border-top:1px solid var(--rule)}
  body.fx-tuning #toModel{display:inline-flex;background:var(--wash)}
  body.fx-tuning #tabs button{font-size:13px}
 }
-@media screen and (min-width:580px) and (max-width:860px) and (orientation:landscape){
+@media screen and (min-width:568px) and (max-width:960px) and (orientation:landscape){
  body.fx-tuning>main{grid-template:minmax(0,1fr)/minmax(0,1fr) clamp(300px,42vw,400px)}
  body.fx-tuning #panel[data-tab="0"]{display:block}
 }
@@ -8799,7 +8801,7 @@ setGroup(5);
   target.scrollIntoView({block:'start'})
  }
  const back=document.getElementById('toModel')
- const compact=matchMedia('(max-width:860px)')
+ const compact=matchMedia('(max-width:860px), (max-width:960px) and (max-height:540px)')
  document.getElementById('toParams').onclick = () => {
   if(document.body.classList.contains('inTrial'))return jump(document.getElementById('modelPanel'))
   document.body.classList.add('fx-tuning')

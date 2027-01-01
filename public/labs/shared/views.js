@@ -211,10 +211,30 @@ export function plot({
   }
   const cursor = svg('path', { stroke: 'var(--muted)', 'stroke-dasharray': '2 3', visibility: 'hidden' });
   chart.append(cursor);
+  // Keep the operating point fixed while a student samples the curves.
+  const probes = [];
+  if (interactive) {
+    cursor.setAttribute('stroke', 'var(--ink)');
+    cursor.setAttribute('stroke-width', '1.6');
+    cursor.setAttribute('stroke-dasharray', '4 3');
+    lines.forEach(([key], i) => {
+      const dot = svg('circle', {
+        class: 'lb-probe',
+        r: 5.5,
+        fill: 'var(--lb-bg)',
+        stroke: lineColors[i],
+        'stroke-width': 3,
+        visibility: 'hidden',
+      });
+      chart.append(dot);
+      probes.push([key, dot]);
+    });
+  }
   const readout = el('div', { class: 'lb-readout' });
   const describe = (p) => {
+    const prefix = interactive ? (p === mark ? '工况　' : '查点　') : '';
     readout.textContent = [
-      xLabel + '  ' + fmt(p[x], 3),
+      prefix + xLabel + '  ' + fmt(p[x], 3),
       ...lines.map(([key, label]) => label + '  ' + fmt(p[key], 3)),
     ].join('    ·    ');
   };
@@ -222,7 +242,15 @@ export function plot({
   const follow = (p) => {
     cursorAt = points.indexOf(p);
     cursor.setAttribute('d', 'M' + sx(p[x]) + ' ' + top + 'V' + bottom);
-    cursor.removeAttribute('visibility');
+    cursor.setAttribute('visibility', interactive && p === mark ? 'hidden' : 'visible');
+    for (const [key, dot] of probes) {
+      const visible = p !== mark && p[key] >= Y.lo && p[key] <= Y.hi;
+      dot.setAttribute('visibility', visible ? 'visible' : 'hidden');
+      if (visible) {
+        dot.setAttribute('cx', sx(p[x]));
+        dot.setAttribute('cy', sy(p[key]));
+      }
+    }
     describe(p);
     if (interactive) {
       chart.setAttribute('aria-valuetext', readout.textContent);

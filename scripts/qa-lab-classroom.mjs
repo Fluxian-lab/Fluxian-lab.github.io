@@ -270,27 +270,55 @@ async function checkLessonFlow(page, slug) {
   assert.notDeepEqual(await values(), previous, slug + ' drag did not update readings');
   const adjusted = await values();
   await page.screenshot({ path: resolve(dest, slug + '-tuning.png') });
-  await page.setViewportSize({ width: 844, height: 390 });
-  await wait(page);
-  await inReach(goBack, slug + ' rotated exit');
-  assert.deepEqual(await values(), adjusted);
+  for (const [width, height] of [
+    [568, 320],
+    [932, 430],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await wait(page);
+    await inReach(goBack, slug + ' rotated exit at ' + width);
+    const scene = await canvas.boundingBox();
+    const pane = await key('#panel', '.eq-live').boundingBox();
+    assert(scene?.height >= height * 0.75 && scene.width >= 230, slug + ' collapsed landscape model');
+    assert(scene.x + scene.width <= pane.x + 1, slug + ' landscape controls cover the model');
+    assert(pane.y + pane.height <= height + 1, slug + ' landscape controls extend below the screen');
+    assert(pane.height >= 120 && pane.y + 120 <= height, slug + ' no room to adjust in landscape');
+    assert.deepEqual(await values(), adjusted);
+  }
   if (!tower) {
     await goBack.tap();
     await page.setViewportSize({ width: 320, height: 568 });
     await first('[title=曲线]').tap();
     await first('.eq-to-panel').tap();
-    await wait(page);
     const chart = first('.eq-board .lb-chart');
     const readout = first('.eq-board .lb-readout');
-    await inReach(chart, slug + ' compact chart');
-    await inReach(readout, slug + ' compact chart reading');
-    await inReach(first('.eq-example select'), slug + ' select below the plot');
-    const curve = await chart.boundingBox();
-    const bar = await first('.eq-instruments').boundingBox();
-    const valueBox = await readout.boundingBox();
-    assert(curve.height >= 100 && valueBox.y + valueBox.height <= bar.y + 1, 'chart obscured by the meter bar');
-    await chart.tap({ position: { x: curve.width * 0.24, y: curve.height / 2 } });
-    await page.screenshot({ path: resolve(dest, slug + '-chart-tuning.png') });
+    for (const [width, height] of [
+      [768, 1024],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await wait(page);
+      await inReach(chart, slug + ' compact chart');
+      await inReach(readout, slug + ' compact chart reading');
+      await inReach(first('.eq-example select'), slug + ' select below the plot');
+      const curve = await chart.boundingBox();
+      const bar = await first('.eq-instruments').boundingBox();
+      const valueBox = await readout.boundingBox();
+      assert(curve.height >= 100 && valueBox.y + valueBox.height <= bar.y + 1, 'chart obscured by the meter bar');
+      await chart.tap({ position: { x: curve.width * 0.78, y: curve.height / 2 } });
+      const previousPoint = await readout.innerText();
+      await chart.tap({ position: { x: curve.width * 0.24, y: curve.height / 2 } });
+      assert.notEqual(await readout.innerText(), previousPoint, 'tapping another point must update the reading');
+      assert.match(await readout.innerText(), /^查点/);
+      assert(await chart.locator('.lb-probe[visibility=visible]').count());
+      assert.deepEqual(await values(), adjusted, 'probing a curve must not change the operating point');
+      const suffix = width === 320 ? 'chart-tuning' : 'tablet-chart';
+      await page.screenshot({ path: resolve(dest, slug + '-' + suffix + '.png') });
+      await chart.press('Escape');
+      assert.match(await readout.innerText(), /^工况/);
+      assert.equal(await chart.locator('.lb-probe[visibility=visible]').count(), 0);
+    }
     await goBack.tap();
     await first('[title=返回设备]').tap();
   }

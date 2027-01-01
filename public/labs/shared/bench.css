@@ -2074,6 +2074,8 @@ body:has(.eq-classroom, .eq-tuning) .sa-shell > :is(.sa-nav, .sa-footer, .skip-l
   justify-content: center;
 }
 .eq-board .lb-chart {
+  /* Only the plot can shrink. Keep the legend, axes and live value together. */
+  flex-shrink: 1;
   min-height: 0;
   max-height: 52dvh;
   touch-action: pan-y;
@@ -2309,6 +2311,10 @@ body:has(.eq-classroom, .eq-tuning) .sa-shell > :is(.sa-nav, .sa-footer, .skip-l
   }
   .eq-desk .eq-board .lb-chart text {
     font-size: 20px;
+  }
+  .eq-desk .eq-board .lb-readout {
+    white-space: normal;
+    text-wrap: balance;
   }
   .eq-desk .eq-board .lb-readout,
   .eq-desk .eq-board > p {
@@ -3648,7 +3654,7 @@ body:has(.eq-classroom, .eq-tuning) .sa-shell > :is(.sa-nav, .sa-footer, .skip-l
     grid-template-rows: clamp(245px, 42dvh, 390px) minmax(0, 1fr);
   }
 }
-@media (min-width: 580px) and (max-width: 960px) and (orientation: landscape) {
+@media (min-width: 568px) and (max-width: 960px) and (orientation: landscape) {
   .eq-desk.eq-tuning .eq-grid {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 42vw, 400px);
   }
