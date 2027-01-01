@@ -10,6 +10,9 @@ const BYPASS_PREFIXES = ['/admin/', '/write/'];
 const MAX_ENTRY_BYTES = 5 * 1024 * 1024;
 const MAX_RUNTIME_ENTRIES = 20; // 20 entries × 5 MiB = at most 100 MiB of response bodies.
 const studyWrites = new Map();
+// Lab modules keep their public URLs. A previous release can still be
+// fresh in the browser's HTTP cache after the user accepts an update.
+const checkedLabs = new Set();
 let writes = Promise.resolve();
 
 async function parseRouteContract(response) {
@@ -165,9 +168,12 @@ async function handleFetch(event, url) {
     if (cached) return cached;
   }
   // No CacheStorage reads block online navigation or revalidation of stable URLs.
+  const checkLab = eligible && request.cache === 'default' && url.pathname.startsWith('/labs/') &&
+    (navigation || /\.(js|css|html)$/.test(url.pathname)) && !checkedLabs.has(url.pathname);
   let response;
   try {
-    response = await fetch(request);
+    response = checkLab ? await fetch(request, { cache: 'no-cache' }) : await fetch(request);
+    if (checkLab && response.status === 200 && !response.redirected) checkedLabs.add(url.pathname);
   } catch {
     return cachedFallback(request, url, navigation).catch(() => Response.error());
   }
