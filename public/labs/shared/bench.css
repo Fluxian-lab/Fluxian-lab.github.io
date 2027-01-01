@@ -3750,16 +3750,19 @@ body:has(.eq-classroom, .eq-tuning) .sa-shell > :is(.sa-nav, .sa-footer, .skip-l
   .eq-desk .eq-bottom:has(.eq-close-view:not([hidden])) {
     display: flex;
     gap: 4px;
+    padding-inline: 3px;
   }
   .eq-desk .eq-orient:has(.eq-close-view:not([hidden])) {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(44px, 1fr);
     flex: 1 1 0;
     min-width: 0;
     gap: 0;
+    padding-inline: 0;
   }
   .eq-desk .eq-orient:has(.eq-close-view:not([hidden])) button {
     min-width: 0;
+    min-height: 44px;
     padding-inline: 0;
     font-size: 12px;
   }

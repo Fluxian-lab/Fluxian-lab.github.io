@@ -256,6 +256,8 @@ async function checkLessonFlow(page, slug) {
       await nav.nth(idx).tap();
       await wait(page);
       await inReach(focus, slug + ' close-up ' + idx);
+      const target = await focus.boundingBox();
+      assert(target.width >= 44 && target.height >= 44, slug + ' compact close-up target');
       const feature = await focus.innerText();
       assert.equal(feature, (slug === 'unit-operations' ? ['隔舌', '端面', '钢球'] : ['窗口', '管口'])[idx - 2]);
       await focus.tap();
@@ -265,6 +267,13 @@ async function checkLessonFlow(page, slug) {
       assert.ok((await page.locator('.eq-pin:visible').count()) >= 2);
       if (idx === 3) {
         const client = await page.context().newCDPSession(page);
+        const close = await focus.boundingBox();
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ id: 0, x: close.x + close.width / 2, y: close.y + close.height / 2 }],
+        });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+        assert.equal(await focus.innerText(), '返回', 'a cancelled touch exited inspection');
         const image = await canvas.screenshot();
         const box = await canvas.boundingBox();
         for (const [type, gap, pan] of [
@@ -419,6 +428,43 @@ async function checkLessonFlow(page, slug) {
   await inReach(end, slug + ' next step after mobile verification');
   await leave.tap();
   assert.deepEqual(await values(), adjusted, slug + ' failed to restore the student settings');
+  if (tower) {
+    await wait(page);
+    const initial = await canvas.evaluate((node) => [node.width, node.height, node.clientWidth, node.clientHeight]);
+    const play = first('#play');
+    assert.equal(await play.getAttribute('aria-label'), '播放');
+    // Simulate slow frames in this document only. Count submitted draws,
+    // independent of how long the real GPU takes to release a fence.
+    await canvas.evaluate((node) => {
+      const gl = node.getContext('webgl2');
+      const fence = gl.fenceSync.bind(gl);
+      const frame = requestAnimationFrame.bind(window);
+      let stamp = performance.now() + 90;
+      gl.fenceSync = (...args) => {
+        stamp += 90;
+        return fence(...args);
+      };
+      window.requestAnimationFrame = (draw) => frame(() => draw(stamp));
+    });
+    await play.tap();
+    const resized = (down) =>
+      page.waitForFunction(
+        ([width, shrink]) => {
+          const buffer = document.querySelector('#stage canvas').width;
+          return shrink ? buffer < width : buffer === width;
+        },
+        [initial[0], down],
+        { timeout: 45000 },
+      );
+    await resized(true);
+    await play.tap();
+    await resized(false);
+    assert.deepEqual(
+      await canvas.evaluate((node) => [node.width, node.height, node.clientWidth, node.clientHeight]),
+      initial,
+    );
+    assert.deepEqual(await values(), adjusted, 'pausing the model changed the readings');
+  }
   console.log(slug, 'projector, keyboard, fallback, layer menu, real touch drag, rotation and practice passed');
 }
 async function run() {

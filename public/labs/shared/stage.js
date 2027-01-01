@@ -291,6 +291,34 @@ export function buildStage(config, key, events) {
   const life = new AbortController();
   const signal = life.signal;
   const listen = (obj, type, fn) => obj.addEventListener(type, fn, { signal });
+  // Some browsers omit the click immediately after a two-finger zoom.
+  // Complete a single tap on the close-up control once, without stealing a scroll.
+  let tap;
+  listen(orient, 'touchstart', (e) => {
+    const button = e.target.closest('.eq-close-view');
+    tap = button && e.touches.length === 1 ? { button, start: e.touches[0] } : null;
+  });
+  const clearTap = () => (tap = null);
+  listen(orient, 'touchcancel', clearTap);
+  listen(orient, 'contextmenu', clearTap);
+  listen(orient, 'touchmove', (e) => {
+    if (!tap) return;
+    const { start } = tap;
+    const point = e.touches[0];
+    if (e.touches.length !== 1 || Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) > 8)
+      clearTap();
+  });
+  listen(orient, 'touchend', (e) => {
+    const candidate = tap;
+    clearTap();
+    if (!candidate || e.touches.length || !e.cancelable || e.defaultPrevented) return;
+    const { button, start } = candidate;
+    const end = e.changedTouches[0];
+    if (end.identifier !== start.identifier || !button.contains(document.elementFromPoint(end.clientX, end.clientY)))
+      return;
+    e.preventDefault();
+    button.click();
+  });
   function closeLayers(e) {
     if (expanded() && !layers.contains(e.target) && !left.contains(e.target)) expandLayers(false);
   }
