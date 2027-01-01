@@ -26,7 +26,9 @@ const { profile } = Astro.props;
   if (background) {
     let suspended = false;
     const sync = () => {
-      background.dataset.gravityProfile = document.body.dataset.siteGravity ?? 'home';
+      const profile = document.body.dataset.siteGravity ?? 'home';
+      const changed = background.dataset.gravityProfile !== profile;
+      if (changed) background.dataset.gravityProfile = profile;
       const dialogOpen =
         document.querySelector('dialog[open]:not([data-orbit-dialog]), [aria-modal="true"]:not([hidden])') !== null;
       const hidden =
@@ -34,17 +36,25 @@ const { profile } = Astro.props;
         (root.dataset.readingFocus === 'true' &&
           document.querySelector('.article-page .prose, .course-prose') !== null);
       const next = dialogOpen || hidden;
-      if (next === suspended && root.dataset.gravitySuspended === String(next)) return;
+      if (!changed && next === suspended && root.dataset.gravitySuspended === String(next)) return;
       suspended = next;
       root.dataset.gravitySuspended = String(next);
       window.dispatchEvent(new Event('fluxian:gravity-visibility'));
     };
-    const observer = new MutationObserver(sync);
+    const observer = new MutationObserver((mutations) => {
+      // Filtering a library or command list touches many unrelated hidden flags.
+      if (
+        mutations.some(
+          ({ attributeName, target }) =>
+            attributeName !== 'hidden' || (target instanceof Element && target.hasAttribute('aria-modal')),
+        )
+      )
+        sync();
+    });
     observer.observe(root, {
       subtree: true,
       attributes: true,
       attributeFilter: ['open', 'hidden', 'aria-modal', 'data-gravity', 'data-reading-focus'],
-      childList: true,
     });
     window.addEventListener('fluxian:preferences', sync);
     window.addEventListener('pagehide', (event) => {

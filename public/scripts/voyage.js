@@ -256,51 +256,7 @@
     }
     ready = true;
     if (reduce.matches) return;
-    // Local, non-blocking feedback. No listeners on controls that require free-form dragging.
-    const contactSelector =
-      '.btn,.material-open,.archive-nav a,.lightbox button,.viewer-actions button,[data-media-nav] button,.reading-tools button,.study-search-actions button,.crumbs a,.category-tabs button,.filter-actions button,.language-link,.primary-link,.fx-header-tools button,.sa-brand,.sidebar-contact button,.footer-link,.text-link,.topic-links a,.command-item,.section-links a,.section-nav a,.category-links a,.case-nav a,.case-toc a,.back-to-top,#nav button,#lenses button,#quick button,#layerMenu,#tabs button,#bnav button,.tools button,#play,#tags .tag,button[data-orbit-close],.orbit-controls a';
-    const spark = badge(document.body, 'fx-contact-spark');
-    let sparkClip;
-    const pulse = (el, x, y) => {
-      if (!allowed()) return;
-      const modal = el.closest('dialog[open]') || document.fullscreenElement;
-      const parent = modal || document.body;
-      if (spark.parentNode !== parent) parent.append(spark);
-      sparkClip?.cancel();
-      spark.style.left = x + 'px';
-      spark.style.top = y + 'px';
-      sparkClip = animate(
-        spark,
-        [
-          { opacity: 0.94, transform: 'scale(.15) rotate(0)' },
-          { opacity: 0, transform: 'scale(1.18) rotate(52deg)' },
-        ],
-        415,
-      );
-    };
-    document.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (!e.isPrimary || e.button !== 0) return;
-        const el = e.target.closest?.(contactSelector);
-        if (!el || el.matches(':disabled')) return;
-        pulse(el, e.clientX, e.clientY);
-      },
-      { passive: true, signal },
-    );
-    document.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.repeat || !['Enter', ' '].includes(e.key)) return;
-        const el = e.target.closest?.(contactSelector);
-        if (el) {
-          const pt = center(el);
-          pulse(el, pt.x * innerWidth, pt.y * innerHeight);
-        }
-      },
-      { signal },
-    );
-    signal.addEventListener('abort', () => spark.remove(), { once: true });
+    // Press states belong to the control itself, including keyboard activation.
     if (header) {
       const nav = one('.primary-nav', header);
       if (nav) {
@@ -319,8 +275,9 @@
         const reset = () => aim(home);
         needle.style.transition = 'none';
         reset();
-        needle.getBoundingClientRect();
-        needle.style.removeProperty('transition');
+        requestAnimationFrame(() => {
+          if (!signal.aborted) needle.style.removeProperty('transition');
+        });
         const track = (e) => aim(e.target.closest('a') || home);
         nav.addEventListener('pointerover', track, { signal });
         nav.addEventListener('focusin', track, { signal });
@@ -329,6 +286,10 @@
         nav.addEventListener('pointercancel', reset, { signal });
         const size = window.ResizeObserver && new ResizeObserver(reset);
         size?.observe(nav);
+        if (home) size?.observe(home);
+        document.fonts?.ready.then(() => {
+          if (!signal.aborted) reset();
+        });
         signal.addEventListener(
           'abort',
           () => {

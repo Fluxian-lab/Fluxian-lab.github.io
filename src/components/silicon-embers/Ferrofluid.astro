@@ -1,95 +1,46 @@
 ---
-export type FerrofluidFlowDirection = 'up' | 'down' | 'left' | 'right';
-
-export interface Props {
-  colors?: string[];
-  backgroundColor?: string;
-  speed?: number;
-  scale?: number;
-  turbulence?: number;
-  fluidity?: number;
-  rimWidth?: number;
-  sharpness?: number;
-  shimmer?: number;
-  glow?: number;
-  flowDirection?: FerrofluidFlowDirection;
-  opacity?: number;
-  mouseInteraction?: boolean;
-  mouseStrength?: number;
-  mouseRadius?: number;
-  mouseDampening?: number;
-  paused?: boolean;
-  dpr?: number;
-  mixBlendMode?: string;
-  className?: string;
+interface Props {
+  backdrop?: boolean;
 }
 
-const {
-  colors = ['#d79a52', '#c9793f', '#9b5630', '#4f2c1d'],
-  backgroundColor = 'transparent',
-  speed = 0.58,
-  scale = 1.28,
-  turbulence = 1.12,
-  fluidity = 0.08,
-  rimWidth = 0.12,
-  sharpness = 3.2,
-  shimmer = 0.72,
-  glow = 1.56,
-  flowDirection = 'down',
-  opacity = 0.24,
-  mouseInteraction = true,
-  mouseStrength = 0.38,
-  mouseRadius = 0.28,
-  mouseDampening = 0.24,
-  paused = false,
-  dpr = 1,
-  mixBlendMode,
-  className = '',
-} = Astro.props;
-
-const config = {
-  colors,
-  speed,
-  scale,
-  turbulence,
-  fluidity,
-  rimWidth,
-  sharpness,
-  shimmer,
-  glow,
-  flowDirection,
-  opacity,
-  mouseInteraction,
-  mouseStrength,
-  mouseRadius,
-  mouseDampening,
-  paused,
-  dpr,
-};
-const classes = ['ferrofluid-container', className].filter(Boolean).join(' ');
-const style = [
-  backgroundColor ? `background: ${backgroundColor}` : '',
-  mixBlendMode ? `mix-blend-mode: ${mixBlendMode}` : '',
-]
-  .filter(Boolean)
-  .join('; ');
+const { backdrop } = Astro.props;
 ---
 
-<div
-  class={classes}
-  data-ferrofluid-root
-  data-ferrofluid-config={JSON.stringify(config)}
-  style={style}
-  aria-hidden="true"
->
+<div class="magnetic-fluid" data-ferrofluid-root data-backdrop={backdrop ? '' : undefined} aria-hidden="true">
+  <canvas width="1" height="1"></canvas>
 </div>
 
 <script>
-  import './ferrofluidCanvas';
+  import { mountOnPage } from '../../lib/pageLifecycle';
+
+  // The shared canvas survives Astro navigation. A direct visit to e.g. an
+  // article must never download a shader or ask the browser for a GL context.
+  mountOnPage((signal) => {
+    for (const root of document.querySelectorAll<HTMLElement>('[data-ferrofluid-root]')) {
+      if (root.hasAttribute('data-backdrop') && document.body.dataset.siteGravity !== 'home') continue;
+      const canvas = root.querySelector('canvas');
+      if (!canvas) continue;
+      const start = () => {
+        if (document.hidden || document.documentElement.dataset.gravitySuspended === 'true') return;
+        document.removeEventListener('visibilitychange', start);
+        window.removeEventListener('fluxian:gravity-visibility', start);
+        void import('./ferrofluidCanvas')
+          .then(({ mountFluid }) => {
+            if (!signal.aborted) mountFluid(root, canvas, signal);
+          })
+          .catch(() => {
+            if (!signal.aborted) root.dataset.ferrofluidError = 'true';
+          });
+      };
+      document.addEventListener('visibilitychange', start, { signal });
+      window.addEventListener('fluxian:gravity-visibility', start, { signal });
+      start();
+    }
+  });
 </script>
 
 <style>
-  .ferrofluid-container {
+  .magnetic-fluid {
     position: relative;
     width: 100%;
     height: 100%;
@@ -97,24 +48,10 @@ const style = [
     contain: strict;
   }
 
-  .ferrofluid-container canvas {
-    position: absolute;
-    inset: 0;
+  .magnetic-fluid canvas {
     display: block;
     width: 100%;
     height: 100%;
-    opacity: 0;
     pointer-events: none;
-    transition: opacity 260ms ease;
-  }
-
-  .ferrofluid-container[data-ferrofluid-ready='true'] canvas {
-    opacity: 1;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ferrofluid-container canvas {
-      transition: none;
-    }
   }
 </style>

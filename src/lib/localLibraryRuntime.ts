@@ -1,13 +1,15 @@
 import { mountOnPage } from './pageLifecycle';
-import { isFavorite, setFavorite } from './localLibrary';
+import { favoriteLookup, isFavorite, setFavorite } from './localLibrary';
 
 mountOnPage((signal) => {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-study-favorite]')];
   if (!buttons.length) return;
   const zh = document.documentElement.lang === 'zh';
   const sync = () => {
+    const lookup = favoriteLookup();
     for (const button of buttons) {
-      const saved = isFavorite(button.dataset.studyFavorite ?? '');
+      const saved = lookup(button.dataset.studyFavorite ?? '');
+      if (!button.hidden && button.getAttribute('aria-pressed') === String(saved)) continue;
       button.setAttribute('aria-pressed', String(saved));
       button.textContent = saved ? (zh ? '已收藏' : 'Saved') : zh ? '收藏' : 'Save';
       button.hidden = false;
@@ -27,6 +29,12 @@ mountOnPage((signal) => {
     );
   }
   window.addEventListener('fluxian:library-change', sync, { signal });
-  window.addEventListener('storage', sync, { signal });
+  window.addEventListener(
+    'storage',
+    (e) => {
+      if (!e.key || e.key === 'fluxian-library-favorites-v1' || e.key.startsWith('fluxian-saved:')) sync();
+    },
+    { signal },
+  );
   sync();
 });

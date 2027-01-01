@@ -52,7 +52,7 @@ const groups = [
             data-project-query
             maxlength="100"
             enterkeyhint="search"
-            placeholder={isZh ? '搜索项目与技术' : 'Search projects and methods'}
+            placeholder={isZh ? '搜索项目、工具或方法' : 'Search projects, tools or methods'}
             aria-label={isZh ? '搜索项目与技术' : 'Search projects and methods'}
           />
         </label>
@@ -99,6 +99,13 @@ const groups = [
       const zh = document.documentElement.lang === 'zh';
       const normalize = (text: string) => text.normalize('NFKC').trim().toLowerCase();
       const groups = Array.from(root.querySelectorAll<HTMLElement>('[data-project-group-id]'));
+      const index = groups.map((group) => ({
+        group,
+        cards: [...group.querySelectorAll<HTMLElement>('[data-project]')].map((card) => ({
+          card,
+          text: normalize([card.dataset.project, card.dataset.searchTitle, card.textContent].join(' ')),
+        })),
+      }));
       const key = `fluxian-project-filter:${location.pathname}`;
       try {
         const saved = JSON.parse(sessionStorage.getItem(key) ?? '{}');
@@ -110,18 +117,19 @@ const groups = [
       const update = () => {
         const terms = normalize(query.value).split(/\s+/).filter(Boolean);
         let count = 0;
-        categories.forEach((button) =>
-          button.setAttribute('aria-pressed', String(button.dataset.projectGroup === category)),
-        );
-        for (const group of groups) {
+        for (const button of categories) {
+          const pressed = String(button.dataset.projectGroup === category);
+          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+        }
+        for (const { group, cards } of index) {
           const allowed = category === 'all' || group.dataset.projectGroupId === category;
           let visible = 0;
-          group.querySelectorAll<HTMLElement>('[data-project]').forEach((card) => {
-            const text = normalize([card.dataset.project, card.dataset.searchTitle, card.textContent].join(' '));
-            card.hidden = !allowed || !terms.every((term) => text.includes(term));
-            if (!card.hidden) visible += 1;
-          });
-          group.hidden = visible === 0;
+          for (const { card, text } of cards) {
+            const show = allowed && terms.every((term) => text.includes(term));
+            if (card.hidden !== !show) card.hidden = !show;
+            if (show) visible += 1;
+          }
+          if (group.hidden !== (visible === 0)) group.hidden = visible === 0;
           count += visible;
         }
         empty.hidden = count !== 0;
@@ -132,7 +140,8 @@ const groups = [
             ? count + ' 个项目'
             : count + (count === 1 ? ' project' : ' projects');
         try {
-          sessionStorage.setItem(key, JSON.stringify({ category: category, query: query.value }));
+          if (category === 'all' && !query.value) sessionStorage.removeItem(key);
+          else sessionStorage.setItem(key, JSON.stringify({ category, query: query.value }));
         } catch {}
       };
       controls.hidden = false;
@@ -339,6 +348,19 @@ const groups = [
     display: none;
   }
 
+  @media (scripting: enabled) {
+    .portfolio-controls[hidden] {
+      display: flex;
+      visibility: hidden;
+    }
+  }
+  .portfolio-controls label:focus-within {
+    color: var(--accent);
+  }
+  .portfolio-controls input:focus-visible {
+    border-color: var(--accent);
+    outline-offset: 4px;
+  }
   .portfolio-groups {
     display: grid;
     gap: clamp(1.5rem, 3vw, 2.4rem);
@@ -378,6 +400,9 @@ const groups = [
     .project-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 5%;
+    }
+    .project-grid:has(> :global(.featured:not([hidden]))) {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 </style>

@@ -70,7 +70,10 @@ export function decode(raw: string, course: string, questions: Map<string, Quest
   assert(data.last === '' || questions.has(data.last));
   assert(
     data.exam === '' ||
-      (typeof data.exam === 'string' && /^\d{4}-\d\d-\d\d$/.test(data.exam) && Number.isFinite(Date.parse(data.exam))),
+      (typeof data.exam === 'string' &&
+        /^\d{4}-\d\d-\d\d$/.test(data.exam) &&
+        Number.isFinite(Date.parse(data.exam)) &&
+        new Date(data.exam).toISOString().slice(0, 10) === data.exam),
   );
   for (const collection of [data.records, data.attempts]) {
     assert(typeof collection === 'object' && collection !== null && !Array.isArray(collection));

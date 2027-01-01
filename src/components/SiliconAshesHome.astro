@@ -15,7 +15,6 @@ import { knowledgeTopics, topicPath } from '../lib/knowledgeTopics';
 import { getStudyMaterials } from '../lib/studyMaterials';
 import projects from '../data/portfolio.json';
 import ProjectEntry from './resume/ProjectEntry.astro';
-import FuzzyText from './silicon-embers/FuzzyText.astro';
 
 export interface Props {
   lang: SiliconEmbersLang;
@@ -47,30 +46,7 @@ const sections = [
   <OrbitView {sections} {lang} />
   <aside class="editorial-identity">
     <div class="identity-signature">
-      <h1>
-        <FuzzyText
-          fontSize="inherit"
-          fontWeight={400}
-          fontFamily="var(--font-display)"
-          color="var(--paper)"
-          enableHover={false}
-          baseIntensity={0}
-          hoverIntensity={0}
-          fuzzRange={8}
-          fps={30}
-          direction="horizontal"
-          transitionDuration={8}
-          clickEffect={false}
-          glitchMode={true}
-          glitchInterval={45000}
-          glitchDuration={180}
-          gradient={['var(--paper)', 'var(--ember-strong)', 'var(--paper)']}
-          letterSpacing={2}
-          className="fluxian-fuzzy-canvas"
-        >
-          FLUXIAN-LAB
-        </FuzzyText>
-      </h1>
+      <h1><span class="wordmark">FLUXIAN-LAB</span></h1>
       <a
         class="pen-name"
         href={routePath('profile', lang)}
@@ -215,7 +191,7 @@ const sections = [
     position: relative;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: min(26.5vw, 385px);
+    gap: min(27vw, 390px);
     align-items: start;
     isolation: isolate;
     max-width: 1320px;
@@ -267,22 +243,37 @@ const sections = [
   }
   .editorial-identity h1 {
     font-family: var(--font-display);
-    font-size: min(4.22vw, 12.65cqi);
+    font-size: min(4.42vw, 13cqi);
     font-weight: 400;
     line-height: 1.18;
     margin: 0;
   }
-  .editorial-identity h1 :global(.fluxian-fuzzy-canvas) {
-    touch-action: pan-y;
+  .wordmark {
+    display: inline-block;
+    color: var(--ink);
+    letter-spacing: 0.014em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wordmark {
+      animation: align-type 550ms cubic-bezier(0.18, 0.78, 0.22, 1);
+    }
+    @keyframes align-type {
+      from {
+        color: var(--accent);
+        transform: translateY(0.12em);
+      }
+    }
   }
   .pen-name {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     color: var(--ember-strong);
-    font: 400 clamp(2rem, 3.15vw, 3.5rem)/1.35 var(--font-display);
+    font: 400 clamp(1.9rem, 2.9vw, 3.2rem)/1.35 var(--font-display);
     letter-spacing: 0.21em;
-    margin: 6px 0 16px;
+    margin: 8px 0 23px;
   }
   .pen-name sup {
     position: static;
@@ -300,7 +291,7 @@ const sections = [
     font-size: clamp(1rem, 1.38vw, 1.35rem);
   }
   .editorial-identity :global(.motto figcaption) {
-    font-size: 0.72em;
+    font-size: 0.78em;
   }
   .section-dock {
     margin-block: auto;
@@ -498,7 +489,8 @@ const sections = [
   }
   .editorial-content :global(.fx-anchor h2) {
     font-family: var(--font-display);
-    font-size: clamp(1.8rem, 2.66vw, 2.5rem);
+    font-size: clamp(1.75rem, 2.5vw, 2.38rem);
+    font-weight: 500;
     letter-spacing: 0.045em;
   }
   .editorial-entry h3 {
@@ -591,7 +583,7 @@ const sections = [
       gap: 0.35em;
     }
     .folio {
-      font-size: 0.72em;
+      font-size: 0.78em;
     }
     .jump,
     .leader {

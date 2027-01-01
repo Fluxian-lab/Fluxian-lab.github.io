@@ -32,6 +32,7 @@
 
 .course-hero h1 {
   max-width: 18ch;
+  text-wrap: balance;
   margin-top: 16px;
   font-size: var(--display-page-size);
   line-height: var(--page-title-leading);
@@ -655,7 +656,7 @@
   }
 
   .course-layout {
-    padding-top: 32px;
+    padding-top: 22px;
   }
 
   .course-block--analogy {

@@ -370,8 +370,10 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--brand-header-bg);
-  backdrop-filter: blur(var(--fx-glass-02));
+  /* Keep text legible without sampling the moving canvas on every frame. */
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transition: transform var(--fx-motion-focus) var(--fx-ease);
 }
 
@@ -481,13 +483,19 @@ html[data-motion='off']::view-transition-new(*) {
 }
 
 .phase-shift-layer[data-phase-mode='fallback'] {
-  background: radial-gradient(
-    circle at var(--phase-x) var(--phase-y),
-    transparent max(0px, calc(var(--phase-radius) - var(--phase-width))),
-    var(--phase-color) var(--phase-radius),
-    transparent calc(var(--phase-radius) + var(--phase-width))
-  ),
-  linear-gradient(110deg, transparent calc(var(--phase-sweep) - 24%), var(--phase-wind) var(--phase-sweep), transparent calc(var(--phase-sweep) + 24%));
+  background:
+    radial-gradient(
+      circle at var(--phase-x) var(--phase-y),
+      transparent max(0px, calc(var(--phase-radius) - var(--phase-width))),
+      var(--phase-color) var(--phase-radius),
+      transparent calc(var(--phase-radius) + var(--phase-width))
+    ),
+    linear-gradient(
+      110deg,
+      transparent calc(var(--phase-sweep) - 24%),
+      var(--phase-wind) var(--phase-sweep),
+      transparent calc(var(--phase-sweep) + 24%)
+    );
 }
 
 /* The live UI changes its paired palette atomically. Only the atmosphere
@@ -497,7 +505,7 @@ html[data-phase-active] :is(.fx-action, .btn, .sa-control, .fx-masthead a, .fx-f
   transition: none;
 }
 
-html[data-phase-active] [data-fuzzy-text] {
+html[data-phase-active] .wordmark {
   animation-play-state: paused;
 }
 

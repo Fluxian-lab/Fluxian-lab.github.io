@@ -573,7 +573,11 @@
    landscape orientation without changing its ordinary portrait alignment. */
 @media screen and (max-width: 900px) {
   :root {
-    --site-gutter: max(clamp(16px, 4vw, 28px), calc(env(safe-area-inset-left, 0px) + 8px), calc(env(safe-area-inset-right, 0px) + 8px));
+    --site-gutter: max(
+      clamp(16px, 4vw, 28px),
+      calc(env(safe-area-inset-left, 0px) + 8px),
+      calc(env(safe-area-inset-right, 0px) + 8px)
+    );
   }
 
   :is(.prose, .course-prose, .project-detail-content) :is(pre, .katex-display, .mermaid) {

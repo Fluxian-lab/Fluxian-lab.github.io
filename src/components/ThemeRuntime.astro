@@ -28,7 +28,14 @@
       document.querySelectorAll('[data-theme-toggle], #themeToggle').forEach(function (button) {
         button.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
         button.setAttribute('data-theme-state', theme);
-        var label = root.lang === 'zh' ? (theme === 'dark' ? '切换至冰川' : '切换至余烬') : (theme === 'dark' ? 'Switch to Glacier' : 'Switch to Ember');
+        var label =
+          root.lang === 'zh'
+            ? theme === 'dark'
+              ? '切换至冰川'
+              : '切换至余烬'
+            : theme === 'dark'
+              ? 'Switch to Glacier'
+              : 'Switch to Ember';
         button.setAttribute('aria-label', label);
         button.setAttribute('title', label);
       });

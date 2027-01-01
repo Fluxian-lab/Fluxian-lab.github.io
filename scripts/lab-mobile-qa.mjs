@@ -1,6 +1,7 @@
 // Run after npm run build with node scripts/lab-mobile-qa.mjs.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { checkLabRegression } from './lib/lab-regression.mjs';
 import { previewBase, withPreview } from './lib/contracts.mjs';
 
 await withPreview(async () => {
@@ -90,6 +91,8 @@ await withPreview(async () => {
       }
     }
     assert.deepEqual(failures, []);
+    await page.close();
+    await checkLabRegression(browser, previewBase);
     console.log('Lab mobile controls, model views, calculation panes and rotation passed.');
   } finally {
     await browser.close();

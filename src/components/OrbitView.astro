@@ -86,14 +86,12 @@ const label = zh ? '放大黑洞，旋转星图' : 'Expand and rotate the star f
 
 <script>
   import { mountOnPage } from '../lib/pageLifecycle';
-  import { etchDisc } from '../lib/discEtching';
   mountOnPage((signal) => {
     const root = document.documentElement;
     const dialog = document.querySelector<HTMLDialogElement>('[data-orbit-dialog]');
     const launch = document.querySelector<HTMLButtonElement>('[data-orbit-open]');
     const scene = document.querySelector<HTMLElement>('.gravity-background .black-hole-scene');
     if (!dialog || !launch || !scene) return;
-    etchDisc();
     const track = dialog.querySelector<HTMLElement>('[data-orbit-surface]')!;
     const range = dialog.querySelector<HTMLInputElement>('input')!;
     const value = dialog.querySelector('output')!;

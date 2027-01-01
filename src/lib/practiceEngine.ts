@@ -108,7 +108,7 @@ export type RecordState = {
 
 const minute = 60_000;
 const day = 1440 * minute;
-const retry = 10 * minute;
+export const retry = 10 * minute;
 const intervals = [1, 3, 7, 14, 30];
 
 export function validRecord(value: unknown): value is RecordState {

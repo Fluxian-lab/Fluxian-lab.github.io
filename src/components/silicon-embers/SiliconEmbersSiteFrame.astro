@@ -4,7 +4,6 @@ import '../../styles/silicon-embers.css';
 import { siliconEmbersHomeCopy, type SiliconEmbersLang, type SiliconEmbersNavCopy } from '../../data/siliconEmbersHome';
 import { alternatePath, routePath } from '../../lib/siteRoutes';
 import { brandNavigation } from '../../lib/brandNavigation';
-import BrandLoader from './BrandLoader.astro';
 import BrandNav from './BrandNav.astro';
 import SiliconEmbersFooter from './SiliconEmbersFooter.astro';
 
@@ -51,7 +50,6 @@ const links = footerLinks ?? [
 
 <div class="sa-shell" data-lang={lang} data-page={isHome ? 'editorial' : 'interior'}>
   <a class="skip-link" href="#main">{copy.skipLabel}</a>
-  {isHome && <BrandLoader overlay size={152} />}
   <BrandNav copy={navCopy} />
   <main id="main" class="sa-frame-main">
     <slot />

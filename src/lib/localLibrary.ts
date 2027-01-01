@@ -4,24 +4,24 @@ import order from '../../study-order.json';
 import { getStudyMaterials } from './studyMaterials';
 
 const FAVORITES = 'fluxian-library-favorites-v1';
-const HISTORY = 'fluxian-library-history-v1';
 
-export type Entry = { href: string; title: string; time: number };
+type Entry = { href: string; title: string; time: number };
 
 const paths = new Set(
   siteRoutes
     .filter((route) => route.canonical && route.kind === 'static')
-    .flatMap((route) => [route.zh.path, route.en.path]),
+    .flatMap((route) => [route.zh.path, route.en.path])
+    .map((item) => item.replace(/\/$/, '') || '/'),
 );
 
-export function publicHref(value: string): string | undefined {
+function publicHref(value: string): string | undefined {
   if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return;
   try {
     const url = new URL(value, location.origin);
     if (url.origin !== location.origin || url.search || url.hash) return;
     const path = url.pathname;
     const base = path.replace(/\/$/, '') || '/';
-    if ([...paths].some((item) => (item.replace(/\/$/, '') || '/') === base)) return path;
+    if (paths.has(base)) return path;
     const topic = /^\/(?:en\/)?topics\/([a-z0-9-]+)\/?$/.exec(path);
     if (topic && topics.some((item) => item.id === topic[1])) return path;
     // Match only the single-slug routes defined by the article and riverbound schemas.
@@ -41,9 +41,9 @@ function key(href: string) {
   return resourceIds.get(href) ?? (href.replace(/\/$/, '') || '/');
 }
 
-function read(storageKey: string): Entry[] {
+function read(): Entry[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+    const value: unknown = JSON.parse(localStorage.getItem(FAVORITES) ?? '[]');
     if (!Array.isArray(value)) return [];
     return value
       .filter(
@@ -55,15 +55,15 @@ function read(storageKey: string): Entry[] {
           item.title.length <= 300 &&
           Number.isFinite(item.time),
       )
-      .slice(0, storageKey === HISTORY ? 50 : 200);
+      .slice(0, 200);
   } catch {
     return [];
   }
 }
 
-function write(storageKey: string, entries: Entry[]) {
+function write(entries: Entry[]) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(entries));
+    localStorage.setItem(FAVORITES, JSON.stringify(entries));
     window.dispatchEvent(new Event('fluxian:library-change'));
     return true;
   } catch {
@@ -71,21 +71,19 @@ function write(storageKey: string, entries: Entry[]) {
   }
 }
 
-export function getHistory() {
-  return read(HISTORY);
-}
-
-export function getFavorites() {
-  const entries = read(FAVORITES);
+function getFavorites() {
+  const entries = read();
   // Existing article bookmarks remain the source of truth for the article button.
   try {
     const result = entries.filter((item) => localStorage.getItem('fluxian-saved:' + key(item.href)) !== 'false');
+    const seen = new Set(result.map((item) => key(item.href)));
     // Recover older article bookmarks even before the article is revisited.
     for (let i = 0; i < localStorage.length && result.length < 200; i++) {
       const stored = localStorage.key(i);
       if (!stored?.startsWith('fluxian-saved:') || localStorage.getItem(stored) !== 'true') continue;
       const href = publicHref(stored.slice('fluxian-saved:'.length));
-      if (!href || result.some((item) => key(item.href) === key(href))) continue;
+      if (!href || seen.has(key(href))) continue;
+      seen.add(key(href));
       result.push({ href, title: href.split('/').filter(Boolean).at(-1) || 'FLUXIAN', time: 0 });
     }
     return result;
@@ -94,16 +92,10 @@ export function getFavorites() {
   }
 }
 
-export function visit(href: string, title: string) {
-  const path = publicHref(href);
-  if (!path || !title.trim()) return;
-  write(
-    HISTORY,
-    [
-      { href: path, title: title.trim().slice(0, 300), time: Date.now() },
-      ...getHistory().filter((item) => key(item.href) !== key(path)),
-    ].slice(0, 50),
-  );
+// Resolve aliases once per refresh, not once per visible study file.
+export function favoriteLookup() {
+  const saved = new Set(getFavorites().map((item) => key(item.href)));
+  return (href: string) => saved.has(key(href));
 }
 
 export function isFavorite(href: string) {
@@ -126,26 +118,5 @@ export function setFavorite(href: string, title: string, saved: boolean) {
     return false;
   }
   if (saved) items.unshift({ href: path, title: title.trim().slice(0, 300), time: Date.now() });
-  return write(FAVORITES, items);
-}
-
-export function removeHistory(href?: string) {
-  return write(HISTORY, href ? getHistory().filter((item) => key(item.href) !== key(href)) : []);
-}
-
-/** Merge validated portable favorites without replacing local history or offline files. */
-export function mergeFavorites(incoming: Entry[]) {
-  const items = getFavorites();
-  const seen = new Set(items.map((item) => key(item.href)));
-  let added = 0;
-  for (const item of incoming) {
-    if (items.length >= 200) break;
-    const href = publicHref(item.href);
-    if (!href || seen.has(key(href))) continue;
-    if (!setFavorite(href, item.title, true)) break;
-    items.push(item);
-    seen.add(key(href));
-    added++;
-  }
-  return added;
+  return write(items);
 }

@@ -13,9 +13,16 @@ type SearchItem = {
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().trim();
 const key = (item: SearchItem) => item.href.replace(/\/$/, '') || item.title;
 
-function rank(item: SearchItem, tokens: string[], query: string) {
-  const title = normalize(item.title);
-  const meta = normalize([item.kind, item.href, item.description, item.keywords].join(' '));
+function prepare(item: SearchItem) {
+  return {
+    item,
+    title: normalize(item.title),
+    detail: normalize(item.description),
+    meta: normalize([item.kind, item.href, item.description, item.keywords].join(' ')),
+  };
+}
+type Indexed = ReturnType<typeof prepare>;
+function rank({ title, meta }: Indexed, tokens: string[], query: string) {
   let score = title === query ? 1000 : 0;
   for (const token of tokens) {
     if (title.startsWith(token)) score += 12;
@@ -35,16 +42,19 @@ function highlight(node: HTMLElement, value: string, tokens: string[]) {
   }
   let cursor = 0;
   while (cursor < source.length) {
-    const hit = tokens
-      .filter(Boolean)
-      .map((token) => ({ token, index: source.indexOf(token, cursor) }))
-      .filter((match) => match.index >= 0)
-      .sort((a, b) => a.index - b.index || b.token.length - a.token.length)[0];
-    if (!hit) break;
+    let at = -1;
+    let length = 0;
+    for (const word of tokens) {
+      const offset = source.indexOf(word, cursor);
+      if (offset < 0 || (at !== -1 && (offset > at || (offset === at && word.length <= length)))) continue;
+      at = offset;
+      length = word.length;
+    }
+    if (at < 0) break;
     const mark = document.createElement('mark');
-    mark.textContent = value.slice(hit.index, hit.index + hit.token.length);
-    node.append(value.slice(cursor, hit.index), mark);
-    cursor = hit.index + hit.token.length;
+    mark.textContent = value.slice(at, at + length);
+    node.append(value.slice(cursor, at), mark);
+    cursor = at + length;
   }
   node.append(value.slice(cursor));
 }
@@ -111,7 +121,8 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
     '/materials': zh ? '证书与项目材料' : 'Certificates and project materials',
     '/topics': zh ? '按学科浏览' : 'Browse by subject',
   };
-  const catalog = new Map(quick.map((item) => [key(item), item]));
+  const shortcuts = quick.map(prepare);
+  const catalog = new Map(shortcuts.map((entry) => [key(entry.item), entry]));
   let loading: Promise<void> | undefined;
   let failed = false;
   let loaded = false;
@@ -138,25 +149,26 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
   const render = (preserve = false) => {
     if (signal.aborted || composing || !panel.open) return;
     const query = normalize(input.value);
-    const tokens = query.split(/\s+/).filter(Boolean);
+    const tokens = [...new Set(query.split(/\s+/).filter(Boolean))];
     const items = query
       ? [...catalog.values()]
           .map((item) => ({ item, score: rank(item, tokens, query) }))
           .filter((match) => match.score > 0)
           .sort((a, b) => b.score - a.score)
           .map((match) => match.item)
-      : quick;
+      : shortcuts;
     if (!preserve) navigated = false;
     const previous = navigated ? nodes[selected]?.dataset.key : undefined;
     clear.hidden = input.value.length === 0;
     retry.hidden = !failed;
-    results.replaceChildren();
+    const fragment = document.createDocumentFragment();
     nodes = [];
-    const grouped = new Map<string, SearchItem[]>();
-    for (const item of items) {
+    const grouped = new Map<string, Indexed[]>();
+    for (const entry of items) {
+      const { item } = entry;
       const label = query || item.action ? item.kind : zh ? '快捷入口' : 'Quick links';
       const group = grouped.get(label) ?? [];
-      group.push(item);
+      group.push(entry);
       grouped.set(label, group);
     }
     for (const [label, group] of grouped) {
@@ -168,7 +180,7 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
       section.setAttribute('role', 'group');
       section.setAttribute('aria-labelledby', heading.id);
       section.append(heading);
-      for (const item of group) {
+      for (const { item, title: foldedTitle, detail: foldedDetail } of group) {
         const node: HTMLElement = item.action ? document.createElement('button') : document.createElement('a');
         node.className = 'command-item';
         node.id = 'command-option-' + nodes.length;
@@ -187,10 +199,8 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
         if (detail) {
           const description = document.createElement('small');
           description.className = 'command-description';
-          const match = tokens.find(
-            (token) => !normalize(item.title).includes(token) && normalize(detail).includes(token),
-          );
-          const start = match ? Math.max(0, normalize(detail).indexOf(match) - 12) : 0;
+          const match = tokens.find((token) => !foldedTitle.includes(token) && foldedDetail.includes(token));
+          const start = match ? Math.max(0, foldedDetail.indexOf(match) - 12) : 0;
           highlight(description, start ? '…' + detail.slice(start) : detail, tokens);
           copy.append(description);
         }
@@ -210,8 +220,9 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
         section.append(node);
         nodes.push(node);
       }
-      results.append(section);
+      fragment.append(section);
     }
+    results.replaceChildren(fragment);
     const retained = previous ? nodes.findIndex((node) => node.dataset.key === previous) : -1;
     select(Math.max(0, retained), retained > 0);
     if (retained <= 0) results.scrollTop = 0;
@@ -237,23 +248,30 @@ function initializePalette(panel: HTMLDialogElement, signal: AbortSignal) {
         .then((items) => {
           for (const entry of items) {
             if (
-              entry.lang !== lang ||
+              entry?.lang !== lang ||
+              typeof entry.title !== 'string' ||
+              typeof entry.kind !== 'string' ||
+              typeof entry.description !== 'string' ||
+              typeof entry.href !== 'string' ||
               !entry.href.startsWith('/') ||
               new URL(entry.href, location.href).origin !== location.origin
             )
               continue;
             const id = key(entry);
             const name = pageNames[entry.href.slice(prefix.length)];
-            const shortcut = catalog.get(id);
+            const shortcut = catalog.get(id)?.item;
             const { title, href, kind, description } = entry;
-            catalog.set(id, {
-              lang,
-              title,
-              href,
-              kind: shortcut?.kind ?? kind,
-              description: name ?? shortcut?.description ?? description,
-              keywords: [description, shortcut?.title].join(' '),
-            });
+            catalog.set(
+              id,
+              prepare({
+                lang,
+                title,
+                href,
+                kind: shortcut?.kind ?? kind,
+                description: name ?? shortcut?.description ?? description,
+                keywords: [description, shortcut?.title].join(' '),
+              }),
+            );
           }
           loaded = true;
         })

@@ -39,7 +39,6 @@ const TAU = Math.PI * 2;
 const PARTICLE_LIMIT = 64;
 const PARTICLE_GAIN = 1.2;
 const GLOW_SIZE = 32;
-const FRAME_FALLBACK_DELAY = 48;
 const ORBIT_COSINE = Math.cos(-0.2);
 const ORBIT_SINE = Math.sin(-0.2);
 const PARTICLE_PROFILES: Record<ParticleBand, ParticleProfile> = {
@@ -110,7 +109,7 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   const scene = host.querySelector<HTMLElement>('.black-hole-scene');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const particles: OrbitParticle[] = [];
-  const atmosphere = createAtmosphere(context);
+  let atmosphere: ReturnType<typeof createAtmosphere> | undefined;
   const isDark = () => document.documentElement.dataset.theme === 'dark';
   const glowSprites = {
     warm: createGlowSprite('rgba(255, 220, 160, 0.34)', 'rgba(224, 139, 66, 0.1)'),
@@ -120,7 +119,6 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   let width = 0;
   let height = 0;
   let frame = 0;
-  let frameFallback = 0;
   let lastTime = performance.now();
   let emissionCarry = 0;
   let isIntersecting = true;
@@ -143,7 +141,9 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   };
   let destroyed = false;
   let resizeFrame = 0;
-  let warmStartTimers: number[] = [];
+  let hiddenPage = false;
+  let reading: boolean | undefined;
+  let staticTheme: boolean | undefined;
   let gravityField: GravityField = {
     x: 0,
     y: 0,
@@ -163,6 +163,8 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
     };
   };
 
+  // On content pages the deterministic watermark occupies a small ellipse.
+  // Crop the backing store to its visible bounds, preserving the world coordinates.
   const resize = () => {
     const rect = host.getBoundingClientRect();
     const lowPower =
@@ -171,12 +173,21 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
     width = Math.max(1, rect.width);
     height = Math.max(1, rect.height);
     updateGravityField(rect);
-    canvas.width = Math.floor(width * ratio);
-    canvas.height = Math.floor(height * ratio);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    atmosphere.resize(width, height);
+    reading = !!sharedBackground && document.body.dataset.siteGravity !== 'home';
+    const radius = gravityField.outerRadius * 1.04;
+    const x = reading ? Math.max(0, Math.floor(gravityField.x - radius - 12)) : 0;
+    const y = reading ? Math.max(0, Math.floor(gravityField.y - radius * 0.44 - 12)) : 0;
+    const w = Math.max(1, Math.ceil(width - 2 * x));
+    const h = Math.max(1, Math.ceil(height - 2 * y));
+    canvas.width = Math.floor(w * ratio);
+    canvas.height = Math.floor(h * ratio);
+    canvas.style.left = `${x}px`;
+    canvas.style.top = `${y}px`;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    context.setTransform(ratio, 0, 0, ratio, -x * ratio, -y * ratio);
+    atmosphere?.resize(width, height);
+    staticTheme = undefined;
   };
 
   const createParticle = (random: RandomSource = Math.random): OrbitParticle => {
@@ -213,11 +224,10 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
     }
   };
 
-  const drawParticle = (particle: OrbitParticle, opacity: number, pull: number) => {
+  const drawParticle = (particle: OrbitParticle, opacity: number, pull: number, dark: boolean) => {
     const warm = particle.angle % 1.8 > 0.46;
     const depth = particle.band === 'far' ? 0.7 : particle.band === 'near' ? 1.18 : 1;
     const trailAlpha = opacity * (warm ? 0.28 : 0.16) * depth;
-    const dark = isDark();
     const trailColor = dark ? (warm ? 'rgb(211, 125, 60)' : 'rgb(232, 215, 186)') : 'rgb(111, 145, 173)';
     const trailWidth = Math.max(0.4, particle.size * (0.58 + pull * 0.42));
     context.strokeStyle = trailColor;
@@ -256,9 +266,10 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
 
   const draw = (time: number, delta: number, shouldEmit: boolean, weatherDelta = delta) => {
     const gravity = gravityField;
+    const dark = isDark();
     context.clearRect(0, 0, width, height);
     context.save();
-    context.globalCompositeOperation = isDark() ? 'lighter' : 'source-over';
+    context.globalCompositeOperation = dark ? 'lighter' : 'source-over';
     context.lineCap = 'round';
     // The foreground Canvas must not let distant particles shine through the shadow.
     context.beginPath();
@@ -301,20 +312,20 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
       const inwardFade = Math.pow(remaining, 0.34);
       const flicker = 0.82 + Math.sin(time * 0.002 + particle.angle * 3) * 0.12;
       const opacity = Math.min(1, particle.alpha * fadeIn * fadeOut * inwardFade * flicker * PARTICLE_GAIN);
-      drawParticle(particle, opacity * (isDark() ? 1 : 0.65), pull);
+      drawParticle(particle, opacity * (dark ? 1 : 0.65), pull, dark);
     }
 
     if (shouldEmit && sharedBackground) {
-      atmosphere.draw(
+      atmosphere?.draw(
         weatherDelta,
         gravity,
-        isDark(),
+        dark,
         motionMode() === 'simple',
         document.body.dataset.siteGravity === 'home',
       );
-      const count = String(atmosphere.count());
+      const count = String(atmosphere?.count() ?? 0);
       if (canvas.dataset.atmosphereCount !== count) canvas.dataset.atmosphereCount = count;
-      const material = isDark() ? 'ember' : 'snow';
+      const material = dark ? 'ember' : 'snow';
       if (canvas.dataset.atmosphereMaterial !== material) canvas.dataset.atmosphereMaterial = material;
     } else {
       if (canvas.dataset.atmosphereCount !== '0') canvas.dataset.atmosphereCount = '0';
@@ -345,79 +356,49 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   // composition, then wake it as soon as the cover becomes visible again.
   const isReading = () =>
     sharedBackground &&
-    (sharedBackground.getAttribute('data-gravity-profile') !== 'home' ||
-      document.querySelector('.editorial-home[data-cover-away]'));
-  const shouldAnimate = () => !destroyed && !document.hidden && isIntersecting && !suspended() && !motionDisabled();
+    (document.body.dataset.siteGravity !== 'home' || document.querySelector('.editorial-home[data-cover-away]'));
+  const shouldAnimate = () =>
+    !destroyed && !hiddenPage && !document.hidden && isIntersecting && !suspended() && !motionDisabled();
 
-  const queueFrame = () => {
-    window.cancelAnimationFrame(frame);
-    window.clearTimeout(frameFallback);
-    frame = window.requestAnimationFrame((time) => {
-      window.clearTimeout(frameFallback);
-      frameFallback = 0;
-      tick(time);
-    });
-    frameFallback = window.setTimeout(() => {
-      window.cancelAnimationFrame(frame);
-      frame = 0;
-      frameFallback = 0;
-      tick(performance.now());
-    }, FRAME_FALLBACK_DELAY);
-  };
-
+  // One outstanding rAF, never a competing timer while the browser is busy.
   const tick = (time: number) => {
-    if (!shouldAnimate()) {
-      frame = 0;
-      frameFallback = 0;
-      return;
-    }
+    frame = 0;
+    if (!shouldAnimate()) return;
 
     const delta = Math.max(0, Math.min(40, time - lastTime));
     lastTime = time;
     scrollEnergy *= Math.exp(-delta / 260);
     const intensity = motionMode() === 'simple' ? 0.55 : 1 + scrollEnergy * 1.4;
     draw(time, delta * intensity, true, delta);
-    queueFrame();
+    frame = requestAnimationFrame(tick);
   };
 
   const syncAnimation = () => {
-    window.cancelAnimationFrame(frame);
-    window.clearTimeout(frameFallback);
-    frame = 0;
-    frameFallback = 0;
-    if (destroyed || suspended()) {
-      canvas.dataset.atmosphereCount = '0';
+    if (destroyed || suspended() || hiddenPage || document.hidden || !isIntersecting) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (suspended() && !destroyed) canvas.dataset.atmosphereCount = '0';
       return;
     }
-
+    if (reading !== (!!sharedBackground && document.body.dataset.siteGravity !== 'home')) resize();
     if (motionDisabled() || isReading()) {
+      cancelAnimationFrame(frame);
+      frame = 0;
       scrollEnergy = 0;
-      renderStatic();
-    } else if (!document.hidden && isIntersecting) {
-      const now = performance.now();
-      lastTime = now;
-      draw(now, 0, false);
-      queueFrame();
+      if (staticTheme !== isDark()) {
+        staticTheme = isDark();
+        renderStatic();
+      }
+      return;
     }
-  };
-
-  const clearWarmStartTimers = () => {
-    for (const timer of warmStartTimers) window.clearTimeout(timer);
-    warmStartTimers = [];
-  };
-
-  const handleMotionChange = () => {
-    clearWarmStartTimers();
-    syncAnimation();
-    if (motionDisabled() || suspended() || isReading()) return;
-
-    for (const delay of [96, 192]) {
-      warmStartTimers.push(
-        window.setTimeout(() => {
-          if (!destroyed && !motionDisabled()) syncAnimation();
-        }, delay),
-      );
+    if (frame) return;
+    staticTheme = undefined;
+    lastTime = performance.now();
+    if (sharedBackground && !atmosphere) {
+      atmosphere = createAtmosphere(context);
+      atmosphere.resize(width, height);
     }
+    frame = requestAnimationFrame(tick);
   };
 
   const resizeAndSync = () => {
@@ -441,7 +422,10 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
     });
   };
 
-  const handleVisibilityChange = () => syncAnimation();
+  const resume = () => {
+    hiddenPage = false;
+    syncAnimation();
+  };
   const handleThemeApplied = () => {
     // The running particle loop already reads the theme on each frame. Only
     // a static scene needs a repaint; restarting a live loop clears its snow.
@@ -460,18 +444,16 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
     if (destroyed) return;
     destroyed = true;
     window.cancelAnimationFrame(frame);
-    window.clearTimeout(frameFallback);
     window.cancelAnimationFrame(resizeFrame);
-    clearWarmStartTimers();
     window.removeEventListener('resize', scheduleResize);
-    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    document.removeEventListener('visibilitychange', syncAnimation);
     window.removeEventListener('scroll', onScroll);
-    window.removeEventListener('fluxian:preferences', handleMotionChange);
+    window.removeEventListener('fluxian:preferences', syncAnimation);
     window.removeEventListener('fluxian:cover-change', syncAnimation);
     window.removeEventListener('fluxian:theme-applied', handleThemeApplied);
-    window.removeEventListener('fluxian:gravity-visibility', handleMotionChange);
-    window.removeEventListener('pageshow', handleVisibilityChange);
-    reducedMotion.removeEventListener('change', handleMotionChange);
+    window.removeEventListener('fluxian:gravity-visibility', syncAnimation);
+    window.removeEventListener('pageshow', resume);
+    reducedMotion.removeEventListener('change', syncAnimation);
     intersectionObserver?.disconnect();
     resizeObserver?.disconnect();
     canvas.removeAttribute('data-ember-ready');
@@ -482,20 +464,19 @@ const mountEmberField = (canvas: HTMLCanvasElement) => {
   intersectionObserver?.observe(host);
   resizeObserver?.observe(host);
   window.addEventListener('resize', scheduleResize, { passive: true });
-  document.addEventListener('visibilitychange', handleVisibilityChange);
+  document.addEventListener('visibilitychange', syncAnimation);
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('fluxian:preferences', handleMotionChange);
+  window.addEventListener('fluxian:preferences', syncAnimation);
   window.addEventListener('fluxian:cover-change', syncAnimation);
   window.addEventListener('fluxian:theme-applied', handleThemeApplied);
-  window.addEventListener('fluxian:gravity-visibility', handleMotionChange);
-  window.addEventListener('pageshow', handleVisibilityChange);
-  reducedMotion.addEventListener('change', handleMotionChange);
+  window.addEventListener('fluxian:gravity-visibility', syncAnimation);
+  window.addEventListener('pageshow', resume);
+  reducedMotion.addEventListener('change', syncAnimation);
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) cleanup();
     else {
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(frameFallback);
-      clearWarmStartTimers();
+      hiddenPage = true;
+      syncAnimation();
     }
   });
   if (!sharedBackground) document.addEventListener('astro:before-swap', cleanup, { once: true });

@@ -110,6 +110,17 @@ const ogImageUrl = ogImagePath ? absoluteUrl(ogImagePath) : undefined;
         else window.addEventListener('load', schedule, { once: true });
       })();
     </script>
+    {
+      gravityProfile && (
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          crossorigin="anonymous"
+          href="/assets/fonts/serif/source-serif-4/files/source-serif-4-latin-wght-normal.woff2"
+        />
+      )
+    }
     <link rel="stylesheet" href="/styles/site.css" />
     <link rel="stylesheet" href="/styles/brand-fonts.css" />
     <link rel="stylesheet" href="/assets/fonts/serif/source-serif-4/wght.css" />

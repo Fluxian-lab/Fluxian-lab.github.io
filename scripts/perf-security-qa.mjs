@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -147,12 +149,33 @@ function runSecretAndEncodingChecks() {
 function runAssetBudgetChecks() {
   const assets = walkFiles(path.join(root, 'dist'), ['.js', '.css']);
   const budgets = { '.js': 80_000, '.css': 120_000 };
+  // The lab used to ship these three scripts inline in a single, unbudgeted
+  // 2.1 MB HTML file. Recognize only the expected content-addressed chunks.
+  const lab = new Map([['katex', 285_000], ['model', 735_000], ['workbench', 160_000]]);
+  let compressed = 0;
+  const entry = readText('dist/labs/distillation/index.html');
+  if (Buffer.byteLength(entry) > 195_000 || entry.includes('data:font/woff2;base64'))
+    fail('Online lab must keep its compact shell and external fonts');
+  if (!entry.includes('/labs/distillation/standalone.html') || !readText('dist/labs/distillation/standalone.html').includes('data:font/woff2;base64'))
+    fail('Single-file laboratory is missing');
   for (const filePath of assets) {
     const extension = path.extname(filePath);
     const size = fs.statSync(filePath).size;
-    if (size > budgets[extension])
+    const name = path.relative(path.join(root, 'dist'), filePath).split(path.sep).join('/');
+    const match = /^_astro\/lab-(katex|model|workbench)\.([a-f0-9]{16})\.js$/.exec(name);
+    if (match && lab.has(match[1])) {
+      const code = fs.readFileSync(filePath);
+      if (createHash('sha256').update(code).digest('hex').slice(0,16) !== match[2] ||
+          !entry.includes('src="/' + name + '"') || size > lab.get(match[1]))
+        fail('Invalid or oversized lab asset: ' + name);
+      compressed += gzipSync(code, { level: 6 }).length;
+      lab.delete(match[1]);
+    } else if (size > budgets[extension]) {
       fail(`${relative(filePath)} exceeds the ${budgets[extension]} byte ${extension} budget (${size})`);
+    }
   }
+  if (lab.size || compressed > 355_000) fail('Lab script delivery budget violated');
+  checks.push({ labGzipBytes: compressed });
 
   const evidence = readJson('src/data/evidence.json');
   const thumbDir = path.join(root, 'public', 'assets', 'evidence', 'thumbs');

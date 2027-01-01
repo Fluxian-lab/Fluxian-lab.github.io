@@ -1,4 +1,7 @@
+import { whenWorkerReady } from './workerReady';
 import { mountOnPage } from './pageLifecycle';
+
+let checkedAtStartup = false;
 
 type UpdateReply = { ok: boolean; reason?: string };
 
@@ -28,8 +31,7 @@ mountOnPage((signal) => {
   const status = panel.querySelector<HTMLElement>('[data-update-status]');
   if (!apply || !indicator || !status) return;
   const zh = panel.dataset.lang === 'zh';
-  const init = async () => {
-    const registration = await navigator.serviceWorker.ready;
+  const init = async (registration: ServiceWorkerRegistration) => {
     if (signal.aborted) return;
     let requested = false;
     let busy = false;
@@ -65,7 +67,7 @@ mountOnPage((signal) => {
         // Keep the current working release.
       } finally {
         busy = false;
-        observe();
+        if (!signal.aborted) observe();
       }
     };
     registration.addEventListener('updatefound', observe, { signal });
@@ -118,9 +120,15 @@ mountOnPage((signal) => {
       { signal },
     );
     observe();
-    void checkNow();
+    if (!checkedAtStartup) {
+      checkedAtStartup = true;
+      void checkNow();
+    }
   };
-  void init().catch(() => {
-    panel.hidden = true;
+  whenWorkerReady(signal, (registration) => {
+    void init(registration).catch(() => {
+      if (signal.aborted) return;
+      panel.hidden = true;
+    });
   });
 });

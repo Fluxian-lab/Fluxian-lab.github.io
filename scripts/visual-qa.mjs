@@ -1071,7 +1071,7 @@ try {
         return {
           separated: !!a && !!b && (innerWidth > 900 ? a.right <= b.left : a.bottom <= b.top),
           wordmarkFits: (() => {
-            const text = left?.querySelector('.fuzzy-text__fallback');
+            const text = left?.querySelector('.wordmark');
             const name = document.querySelector('.sa-nav .brand-name');
             const tools = document.querySelector('.fx-header-tools');
             const r = text?.getBoundingClientRect();
@@ -1148,7 +1148,7 @@ try {
       await page.keyboard.press('Escape');
       await page.waitForSelector('#wecom', { state: 'hidden' });
       await page.screenshot({ path: path.join(screenshotDir, `mobile-app-${route === '/' ? 'zh' : 'en'}-${width}.png`) });
-      const wordmark = page.locator('.editorial-identity h1 [data-fuzzy-text]');
+      const wordmark = page.locator('.editorial-identity h1 .wordmark');
       if ((await wordmark.count()) !== 1) fail(`${route}: animated FLUXIAN-LAB wordmark missing`);
       const initialGravity = await page.locator('.gravity-background').evaluate((el) => Number(getComputedStyle(el).opacity));
       await page.locator('#experience').scrollIntoViewIfNeeded();

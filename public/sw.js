@@ -1,13 +1,15 @@
 const CACHE = 'resume-v33';
 const RUNTIME = 'fluxian-runtime-v33';
 const SAVED = 'fluxian-saved-study-v1';
+const SHELL_ASSETS = []; // Populated from emitted HTML and Vite imports at build time.
+const coreAssets = new Set(SHELL_ASSETS);
 const ROUTE_CONTRACT = '/route-contract.json';
 const OFFLINE = '/offline.html';
 const CACHEABLE_PREFIXES = ['/assets/', '/styles/', '/_astro/', '/silicon-ashes/courses/ai-research-efficiency/'];
 const BYPASS_PREFIXES = ['/admin/', '/write/'];
 const MAX_ENTRY_BYTES = 5 * 1024 * 1024;
 const MAX_RUNTIME_ENTRIES = 20; // 20 entries × 5 MiB = at most 100 MiB of response bodies.
-let appShellPromise;
+const studyWrites = new Map();
 let writes = Promise.resolve();
 
 async function parseRouteContract(response) {
@@ -20,17 +22,6 @@ async function parseRouteContract(response) {
   return payload.appShell;
 }
 
-function getAppShell() {
-  if (!appShellPromise) {
-    appShellPromise = caches.open(CACHE)
-      .then((cache) => cache.match(ROUTE_CONTRACT))
-      .then((response) => response || fetch(ROUTE_CONTRACT, { cache: 'no-store' }))
-      .then(parseRouteContract)
-      .catch((error) => { appShellPromise = undefined; throw error; });
-  }
-  return appShellPromise;
-}
-
 function isBypassed(url) {
   return BYPASS_PREFIXES.some((prefix) => url.pathname === prefix.slice(0, -1) || url.pathname.startsWith(prefix));
 }
@@ -41,25 +32,27 @@ function isStudyFile(url) {
     /\.(pdf|docx|pptx|xlsx|txt|md|zip|png|jpe?g)$/i.test(url.pathname);
 }
 
-async function isCacheable(request, url) {
-  if (request.method !== 'GET') return false;
-  if (url.origin !== location.origin) return false;
+function mayCache(request, url) {
   if (url.search) return false;
-  if (isBypassed(url) || isStudyFile(url) || request.headers.has('Range')) return false;
-  if (/\.(pdf|zip|docx|pptx|xlsx|mp4|webm|glb|gltf)$/i.test(url.pathname)) return false;
-  return (await getAppShell()).includes(url.pathname) ||
-    CACHEABLE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) ||
-    request.mode === 'navigate';
+  return !request.headers.has('Range') &&
+    !/\.(pdf|zip|docx|pptx|xlsx|mp4|webm|glb|gltf)$/i.test(url.pathname);
+}
+
+async function installShell() {
+  const response = await fetch(ROUTE_CONTRACT, { cache: 'no-store' });
+  const appShell = await parseRouteContract(response.clone());
+  const cache = await caches.open(CACHE);
+  const paths = new Set([...appShell, OFFLINE, '/styles/brand-fonts.css', ...coreAssets]);
+  paths.delete(ROUTE_CONTRACT);
+  // Reuse both the contract we actually validated and immutable chunks already in the HTTP cache.
+  const requests = [...paths].map(path =>
+    new Request(path, { cache: path.startsWith('/_astro/') ? 'default' : 'no-cache' })
+  );
+  await Promise.all([cache.put(ROUTE_CONTRACT, response), cache.addAll(requests)]);
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(fetch(ROUTE_CONTRACT, { cache: 'no-store' })
-    .then(parseRouteContract)
-    .then(async (appShell) => {
-      appShellPromise = Promise.resolve(appShell);
-      const cache = await caches.open(CACHE);
-      await cache.addAll([...new Set([...appShell, OFFLINE, '/styles/brand-fonts.css'])].map((path) => new Request(path, { cache: 'reload' })));
-    }));
+  event.waitUntil(installShell());
   // Do not skipWaiting automatically: open readers keep their current worker.
 });
 
@@ -114,8 +107,7 @@ async function storeRuntime(request, response) {
 }
 
 async function savedResponse(request, url) {
-  const cache = await caches.open(SAVED);
-  const response = await cache.match(url.href);
+  const response = await caches.match(url.href, { cacheName: SAVED }).catch(() => undefined);
   if (!response) return fetch(request);
   const range = request.headers.get('Range');
   if (!range) return response;
@@ -141,37 +133,50 @@ async function savedResponse(request, url) {
   });
 }
 
+async function cachedFallback(request, url, navigation) {
+  const core = await caches.open(CACHE);
+  if (mayCache(request, url)) {
+    // Core files were stored by URL. Module requests additionally send Origin
+    // (dev servers may emit Vary: Origin), so replay their original URL cache key.
+    const cached = await core.match(url.href) || await caches.match(request, { cacheName: RUNTIME });
+    if (cached) return cached;
+  }
+  if (!navigation) return Response.error();
+  // Production canonicalizes /profile to /profile/, while the contract stores /profile.
+  // Only the public archive is allowed to reuse a cached document across query strings.
+  if (!url.search || /^\/(en\/)?resources\/?$/.test(url.pathname)) {
+    const other = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname + '/';
+    const base = (url.search && await core.match(url.pathname)) || (other && await core.match(other));
+    if (base) return base;
+  }
+  return await core.match(OFFLINE) || Response.error();
+}
+
 async function handleFetch(event, url) {
   const request = event.request;
   if (isStudyFile(url)) return savedResponse(request, url);
-  let cacheable = false;
-  try { cacheable = await isCacheable(request, url); } catch {}
   const navigation = request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html');
-  const core = await caches.open(CACHE);
-  const runtime = await caches.open(RUNTIME);
-  const cached = cacheable ? (await core.match(request)) || (await runtime.match(request)) : undefined;
-  // Hashed Astro assets are immutable; stable public asset URLs must be revalidated online.
-  if (!navigation && cached && url.pathname.startsWith('/_astro/')) return cached;
-  try {
-    const response = await fetch(request);
-    if (cacheable && response.ok) {
-      const copy = response.clone();
-      event.waitUntil(storeRuntime(request, copy).catch(() => {}));
-    }
-    return response;
-  } catch {
+  const eligible = mayCache(request, url);
+  const immutable = eligible && !navigation && url.pathname.startsWith('/_astro/');
+  const inShell = coreAssets.has(url.pathname) ||
+    (navigation && coreAssets.has(url.pathname.replace(/\/$/, '')));
+  if (immutable) {
+    const cached = await caches.match(inShell ? url.href : request, { cacheName: inShell ? CACHE : RUNTIME }).catch(() => undefined);
     if (cached) return cached;
-    if (navigation) {
-      // Only public cached documents may be used when query filters are present.
-      if (url.search && /^\/(en\/)?resources\/?$/.test(url.pathname)) {
-        const base = await core.match(url.pathname);
-        if (base) return base;
-      }
-      const offline = await core.match(OFFLINE);
-      if (offline) return offline;
-    }
-    return Response.error();
   }
+  // No CacheStorage reads block online navigation or revalidation of stable URLs.
+  let response;
+  try {
+    response = await fetch(request);
+  } catch {
+    return cachedFallback(request, url, navigation).catch(() => Response.error());
+  }
+  if (eligible && !inShell && response.status === 200 && !response.redirected &&
+      Number(response.headers.get('Content-Length') || 0) <= MAX_ENTRY_BYTES &&
+      (request.mode === 'navigate' || CACHEABLE_PREFIXES.some(prefix => url.pathname.startsWith(prefix)))) {
+    event.waitUntil(storeRuntime(request, response.clone()).catch(() => {}));
+  }
+  return response;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -215,14 +220,21 @@ self.addEventListener('message', (event) => {
     try {
       const url = new URL(event.data.href, location.origin);
       if (!isStudyFile(url)) throw new Error('Invalid study file');
-      const cache = await caches.open(SAVED);
-      if (event.data.type === 'FLUXIAN_REMOVE_STUDY') {
-        await cache.delete(url.href);
-      } else {
+      // Preserve command order across tabs, while unrelated files remain independent.
+      const previous = studyWrites.get(url.href) || Promise.resolve();
+      const operation = previous.catch(() => {}).then(async () => {
+        const cache = await caches.open(SAVED);
+        if (event.data.type === 'FLUXIAN_REMOVE_STUDY') return cache.delete(url.href);
         const response = await fetch(url.href, { cache: 'no-store' });
         if (response.status !== 200 || response.redirected || response.type !== 'basic' ||
             /text\/html/i.test(response.headers.get('Content-Type') || '')) throw new Error('File unavailable');
         await cache.put(url.href, response);
+      });
+      studyWrites.set(url.href, operation);
+      try {
+        await operation;
+      } finally {
+        if (studyWrites.get(url.href) === operation) studyWrites.delete(url.href);
       }
       port.postMessage({ ok: true });
     } catch {

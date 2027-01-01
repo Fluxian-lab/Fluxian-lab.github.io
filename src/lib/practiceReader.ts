@@ -1,16 +1,16 @@
 import { mountOnPage } from './pageLifecycle';
-import { plan, review, type Course, type Question, type RecordState } from './practiceEngine';
+import { plan, review, retry, type Course, type Question, type RecordState } from './practiceEngine';
 import { decode, emptyAttempt, fresh, timeOptions, type Progress, type SessionMode } from './practiceState';
 import { button, drawTask, el, labels } from './practiceTask';
 
-const dateText = (ms: number) =>
-  new Date(ms).toLocaleString('zh-CN', {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+const dateText = (ms: number) => dateFormat.format(ms);
 const dateInput = (d: Date) =>
   [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const nextLabel = (record?: RecordState) =>
@@ -45,35 +45,68 @@ mountOnPage((signal) => {
     showWarning('浏览器存储不可用，或原进度与本版不兼容。本次仅临时保存，可导出备份。');
   }
   function save(force = false) {
-    if (blocked && !force) return;
+    if (blocked && !force) return false;
     try {
       if (!force && previous !== localStorage.getItem(key)) {
         blocked = true;
         showWarning('另一个页面更新了进度。当前页面已暂停写入，可先导出再刷新。');
-        return;
+        return false;
       }
       const raw = JSON.stringify(data);
       localStorage.setItem(key, raw);
       previous = raw;
       blocked = false;
       storage.hidden = true;
+      return true;
     } catch {
       showWarning('浏览器未能保存进度，离开前请导出备份。');
+      return false;
     }
   }
   let mode: 'read' | SessionMode = 'read';
   let planning = false;
+  let timer: number;
   const chapterCounts = course.chapters.map((chapter) => ({
     questions: chapter.questions,
     indicator: get('[data-completion="' + chapter.id + '"]'),
   }));
+  const marks = new Map(
+    [...root.querySelectorAll<HTMLElement>('[data-mark]')].map((mark) => [mark.dataset.mark!, mark]),
+  );
+  function updateMark(id: string) {
+    const mark = marks.get(id);
+    if (!mark) return;
+    const a = data.attempts[id];
+    const label = a?.outcome ? labels[a.outcome] : a?.value || a?.selected.length || a?.checking ? '有草稿' : '';
+    if (mark.textContent !== label) mark.textContent = label;
+  }
+  function updateResume() {
+    const s = data.session;
+    const last = bank.get(data.last);
+    resume.hidden = !last && !s;
+    resume.textContent = s
+      ? s.index === s.ids.length
+        ? '查看本轮结果 →'
+        : '继续' + (s.mode === 'due' ? '复测' : '考前练习') + ' · 第 ' + (s.index + 1) + ' / ' + s.ids.length + ' 题 →'
+      : last
+        ? (data.attempts[last.id]?.outcome ? '回看作答' : '继续作答') + ' · ' + last.skill + ' →'
+        : '';
+  }
   const stats = () => {
+    schedule();
     const records = Object.values(data.records);
-    const due = records.filter((r) => r.due <= Date.now()).length;
-    const next = records.map((r) => r.due).sort((a, b) => a - b)[0];
-    const weak = records.filter((r) => r.last === 'miss' || r.last === 'reveal').length;
+    const now = Date.now();
+    let due = 0;
+    let weak = 0;
+    let tried = 0;
+    let next = 0;
+    for (const record of records) {
+      if (record.due <= now) due++;
+      if (!next || record.due < next) next = record.due;
+      if (record.last === 'miss' || record.last === 'reveal') weak++;
+      if (record.last !== 'reveal') tried++;
+    }
     get('[data-count]').textContent = due ? ' · ' + due : '';
-    const tried = records.filter((r) => r.last !== 'reveal').length;
     get('[data-progress]').textContent = tried
       ? '已作答 ' + tried + ' / ' + questions.length
       : course.chapters.length + ' 节 · ' + questions.length + ' 题';
@@ -90,20 +123,8 @@ mountOnPage((signal) => {
       const qid = note.closest<HTMLElement>('[data-q]')?.dataset.q;
       if (qid) note.textContent = nextLabel(data.records[qid]);
     }
-    const s = data.session;
-    const last = bank.get(data.last);
-    resume.hidden = !last && !s;
-    resume.textContent = s
-      ? s.index === s.ids.length
-        ? '查看本轮结果 →'
-        : '继续' + (s.mode === 'due' ? '复测' : '考前练习') + ' · 第 ' + (s.index + 1) + ' / ' + s.ids.length + ' 题 →'
-      : last
-        ? (data.attempts[last.id]?.outcome ? '回看作答' : '继续作答') + ' · ' + last.skill + ' →'
-        : '';
-    for (const mark of root!.querySelectorAll<HTMLElement>('[data-mark]')) {
-      const a = data.attempts[mark.dataset.mark!];
-      mark.textContent = a?.outcome ? labels[a.outcome] : a?.value || a?.selected.length || a?.checking ? '有草稿' : '';
-    }
+    updateResume();
+    for (const id of marks.keys()) updateMark(id);
   };
   const jump = (target: HTMLElement) => {
     target.tabIndex = -1;
@@ -132,9 +153,12 @@ mountOnPage((signal) => {
     box.hidden = false;
     drawTask(box, q, a, {
       save() {
+        // Each edit must survive an immediate reload. A draft cannot change the review schedule.
+        const moved = data.last !== q.id;
         data.last = q.id;
         save();
-        stats();
+        if (moved) updateResume();
+        updateMark(q.id);
       },
       finish(outcome) {
         data.last = q.id;
@@ -396,26 +420,28 @@ mountOnPage((signal) => {
   };
   const upload = get<HTMLInputElement>('input[type="file"]');
   get('[data-restore]').onclick = () => upload.click();
+  let selection = 0;
   upload.onchange = async () => {
+    const revision = ++selection;
     const file = upload.files?.[0];
     upload.value = '';
     if (!file) return;
     try {
       if (file.size > 1024 * 1024) throw Error('size');
       const restored = decode(await file.text(), course.slug, bank);
-      if (signal.aborted || !confirm('用备份替换本讲的练习进度和草稿？')) return;
+      if (signal.aborted || revision !== selection || !confirm('用备份替换本讲的练习进度和草稿？')) return;
       loadState(restored);
-      save(true);
-      message.textContent = '已导入本讲进度。';
+      message.textContent = save(true) ? '已导入本讲进度。' : '仅在本页载入备份，未能写入设备。';
     } catch {
+      if (signal.aborted || revision !== selection) return;
       message.textContent = '无法导入。请选择本讲导出的 JSON 备份（不超过 1 MB）。';
     }
   };
   get('[data-reset]').onclick = () => {
     if (!confirm('清空本讲的本机记录和草稿？其他课程不受影响。')) return;
+    ++selection;
     loadState(fresh(course.slug));
-    save(true);
-    message.textContent = '本讲进度已清空。';
+    message.textContent = save(true) ? '本讲进度已清空。' : '本页已重置，未能清除设备记录。';
   };
   loadState(data);
   const narrow = matchMedia('(max-width: 800px)');
@@ -512,11 +538,23 @@ mountOnPage((signal) => {
   };
   modes.querySelectorAll('button').forEach((b) => (b.onclick = () => switchMode(b.dataset.mode as typeof mode)));
   get('[data-quick]').onclick = () => switchMode('exam');
-  const refresh = () => {
+  function refresh() {
     stats();
     if (planning && mode !== 'read' && !session.contains(document.activeElement)) showPlan(mode);
-  };
-  const timer = setInterval(refresh, 30_000);
-  signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+  }
+  // No polling between reviews. Refresh at the next deadline, including the exam cooldown.
+  function schedule() {
+    clearTimeout(timer);
+    if (document.hidden || signal.aborted) return;
+    const now = Date.now();
+    let next = Infinity;
+    for (const record of Object.values(data.records)) {
+      if (record.due > now) next = Math.min(next, record.due);
+      if (record.lastAt + retry > now) next = Math.min(next, record.lastAt + retry);
+    }
+    if (Number.isFinite(next)) timer = window.setTimeout(refresh, Math.min(2_147_483_647, next - now + 1));
+  }
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(timer) : refresh()), { signal });
   window.addEventListener('focus', refresh, { signal });
 });

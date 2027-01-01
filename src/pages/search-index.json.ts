@@ -76,12 +76,15 @@ export const GET: APIRoute = async () => {
         kind: labels.resource,
         description: isZh ? '复习笔记 期末考试 下载' : 'Study notes exam revision downloads',
       },
-      ...practiceCatalog.map(({course,href}) => ({
+      ...practiceCatalog.map(({ course, href }) => ({
         lang,
-        title: [course.subject,course.title].join(' · '),
+        title: [course.subject, course.title].join(' · '),
         href,
         kind: labels.resource,
-        description: [isZh ? '随讲随练 复测 考前' : 'Study practice in Chinese', ...course.chapters.map(c => c.title)].join(' '),
+        description: [
+          isZh ? '随讲随练 复测 考前' : 'Study practice in Chinese',
+          ...course.chapters.map((c) => c.title),
+        ].join(' '),
       })),
       ...knowledgeTopics.map((topic) => ({
         lang,

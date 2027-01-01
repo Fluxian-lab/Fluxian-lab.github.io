@@ -35,12 +35,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 // Bake irregular crystalline and incandescent sprites once, including the soft-focus halo.
 // No per-frame gradients, filters, layout reads or image downloads.
-function emberMaterial(band: Band, variant: number, heat: number) {
-  const sprite = document.createElement('canvas');
-  sprite.width = SIDE;
-  sprite.height = SIDE;
-  const ctx = sprite.getContext('2d');
-  if (!ctx) return sprite;
+function emberMaterial(ctx: CanvasRenderingContext2D, band: Band, variant: number, heat: number) {
   const center = SIDE / 2;
   const gradient = ctx.createRadialGradient(center - 2, center - 3, 0, center, center, center);
   gradient.addColorStop(0, heat > 1 ? '#fff8e3' : heat === 1 ? '#ffc272' : '#da7651');
@@ -63,18 +58,12 @@ function emberMaterial(band: Band, variant: number, heat: number) {
   ctx.closePath();
   ctx.fillStyle = heat > 1 ? '#fff2c7' : heat === 1 ? '#f3aa60' : '#a74e31';
   ctx.fill();
-  return sprite;
 }
 
 // Snow is a collection of translucent ice fragments, not a shaded sphere.
 // Bake asymmetric silhouettes, crystalline facets and depth-of-field once.
 // Near flakes deliberately lack a hard core or a circular outline.
-function snowMaterial(band: Band, variant: number) {
-  const sprite = document.createElement('canvas');
-  sprite.width = SIDE;
-  sprite.height = SIDE;
-  const ctx = sprite.getContext('2d');
-  if (!ctx) return sprite;
+function snowMaterial(ctx: CanvasRenderingContext2D, band: Band, variant: number) {
   const center = SIDE / 2;
   const phase = variant * 1.73;
   const near = band === 'near';
@@ -127,17 +116,32 @@ function snowMaterial(band: Band, variant: number) {
       ctx.fill();
     }
   }
-  return sprite;
 }
 
 export function createAtmosphere(context: CanvasRenderingContext2D) {
   const bands: Band[] = ['far', 'mid', 'near'];
-  const sprites = bands.map((band) =>
-    Array.from({ length: 4 }, (_, variant) => ({
-      snow: snowMaterial(band, variant),
-      ember: Array.from({ length: 3 }, (_, heat) => emberMaterial(band, variant, heat)),
-    })),
-  );
+  // One atlas, 12 columns of variants and four rows of materials. A full
+  // atmosphere used to need 48 independent contexts and backing textures.
+  const atlas = document.createElement('canvas');
+  atlas.width = SIDE * bands.length * 4;
+  atlas.height = SIDE * 4;
+  const ctx = atlas.getContext('2d');
+  if (ctx) {
+    bands.forEach((band, index) => {
+      for (let variant = 0; variant < 4; variant++) {
+        for (let row = 0; row < 4; row++) {
+          ctx.save();
+          ctx.translate((index * 4 + variant) * SIDE, row * SIDE);
+          ctx.beginPath();
+          ctx.rect(0, 0, SIDE, SIDE);
+          ctx.clip();
+          if (!row) snowMaterial(ctx, band, variant);
+          else emberMaterial(ctx, band, variant, row - 1);
+          ctx.restore();
+        }
+      }
+    });
+  }
   const pool: Flake[] = [];
   let width = 1;
   let height = 1;
@@ -209,7 +213,8 @@ export function createAtmosphere(context: CanvasRenderingContext2D) {
         const px = (p.x / width - phase.center[0]) * phase.aspect;
         const py = 1 - p.y / height - phase.center[1];
         const angle = Math.atan2(py, px);
-        const edge = Math.hypot(px, py) - phase.radius * phase.progress + 0.04 * Math.sin(angle * 7 + phase.elapsed * 2.8);
+        const edge =
+          Math.hypot(px, py) - phase.radius * phase.progress + 0.04 * Math.sin(angle * 7 + phase.elapsed * 2.8);
         const crossed = clamp(0.5 - edge / 0.12, 0, 1);
         materialBlend = phase.insideDark ? crossed : 1 - crossed;
         gust = Math.exp(-Math.abs(edge) * 12) * phase.energy;
@@ -217,9 +222,14 @@ export function createAtmosphere(context: CanvasRenderingContext2D) {
       // Tangential velocity dominates locally, while the outer field continues to fall.
       const orbit = Math.exp(-Math.pow((distance - field.innerRadius * 1.8) / (field.innerRadius * 1.05), 2));
       const circulation = distance > field.innerRadius * 0.9 ? orbit * 124 : 0;
-      const vx = 5.2 + Math.sin(elapsed * 0.58 + p.phase) * 4.5 - (dy / distance) * circulation +
+      const vx =
+        5.2 +
+        Math.sin(elapsed * 0.58 + p.phase) * 4.5 -
+        (dy / distance) * circulation +
         gust * ((dx / distance) * 150 - (dy / distance) * 110 - (phase?.cold ? 85 : 0));
-      const vy = p.fall * (1.067 + materialBlend * 0.283) + (dx / distance) * circulation +
+      const vy =
+        p.fall * (1.067 + materialBlend * 0.283) +
+        (dx / distance) * circulation +
         gust * ((dy / distance) * 150 + (dx / distance) * 110);
       p.x += vx * dt;
       p.y += vy * dt;
@@ -237,8 +247,7 @@ export function createAtmosphere(context: CanvasRenderingContext2D) {
       const light = 0.88 + 0.12 * Math.sin(elapsed * 0.7 + p.phase);
       const size = p.size * (p.band === 'near' ? 7.5 : 5.4);
       const bandIndex = p.band === 'far' ? 0 : p.band === 'mid' ? 1 : 2;
-      const sprite = sprites[bandIndex]?.[p.variant];
-      if (!sprite) continue;
+      const sx = (bandIndex * 4 + p.variant) * SIDE;
       const alpha = Math.min(1, p.alpha * edgeFade * light * (width <= 600 ? 1.22 : 1.08));
       if (materialBlend < 0.999) {
         const near = p.band === 'near';
@@ -254,12 +263,10 @@ export function createAtmosphere(context: CanvasRenderingContext2D) {
         context.globalAlpha = Math.min(1, snowAlpha * edgeFade * (0.94 + 0.06 * light) * (1 - materialBlend));
         const stretch = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(elapsed * p.spin + p.phase));
         const snowWidth = snowSize * stretch;
-        context.drawImage(sprite.snow, p.x - snowWidth / 2, p.y - snowSize / 2, snowWidth, snowSize);
+        context.drawImage(atlas, sx, 0, SIDE, SIDE, p.x - snowWidth / 2, p.y - snowSize / 2, snowWidth, snowSize);
       }
       if (materialBlend > 0.001) {
         const heat = p.age / p.life < 0.35 ? 2 : p.age / p.life < 0.75 ? 1 : 0;
-        const ember = sprite.ember[heat];
-        if (!ember) continue;
         const progress = clamp(p.age / p.life, 0, 1);
         context.globalAlpha = alpha * materialBlend * (1.12 - 0.42 * progress) * Math.min(1, (1 - progress) * 5);
         if (p.band === 'mid' && i % 5 === 0) {
@@ -270,7 +277,17 @@ export function createAtmosphere(context: CanvasRenderingContext2D) {
           context.lineTo(p.x, p.y);
           context.stroke();
         }
-        context.drawImage(ember, p.x - size * 0.42, p.y - size * 0.48, size * 0.84, size * 0.96);
+        context.drawImage(
+          atlas,
+          sx,
+          (heat + 1) * SIDE,
+          SIDE,
+          SIDE,
+          p.x - size * 0.42,
+          p.y - size * 0.48,
+          size * 0.84,
+          size * 0.96,
+        );
       }
     }
     context.globalAlpha = 1;

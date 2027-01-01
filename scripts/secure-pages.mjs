@@ -38,6 +38,7 @@ function inspect(root, file) {
       // Only audited layout scripts and the self-contained laboratory use inline JS.
       if (
         file !== 'labs/distillation/index.html' &&
+        file !== 'labs/distillation/standalone.html' &&
         !['data-theme-init', 'data-theme-runtime', 'data-pwa-runtime', 'data-astro-rerun'].some((k) => k in a)
       )
         throw Error('Unreviewed inline script in ' + file);

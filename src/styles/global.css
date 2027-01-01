@@ -45,12 +45,13 @@
   --brand-glass-strong: rgba(250, 252, 254, 0.94);
   --brand-header-bg: color-mix(in srgb, var(--bg) 45%, transparent);
   --brand-background:
-    radial-gradient(ellipse at 72% 18%, #c4dced, transparent 56%), linear-gradient(145deg, #f0f8ff, #e1edf6 52%, #d1e5f4);
+    radial-gradient(ellipse at 72% 18%, #c4dced, transparent 56%),
+    linear-gradient(145deg, #f0f8ff, #e1edf6 52%, #d1e5f4);
   --brand-modal: rgba(250, 252, 254, 0.94);
   --brand-card: rgba(250, 252, 254, 0.65);
   --brand-masthead-height: 64px;
   --ember-strong: var(--accent);
-  --font-mono: 'IBM Plex Mono', 'Fluxian Glow', ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', var(--font-serif);
   --site-gutter: clamp(24px, 4vw, 56px);
   --frame-width: min(100% - var(--site-gutter) * 2, 1320px);
   --display-page-size: clamp(1.875rem, 4.2vw, 3.5rem);
@@ -72,10 +73,10 @@
   --bg: #080a0b;
   --paper: #141719;
   --ink: #e6e1d7;
-  --muted: #a4a5a0;
+  --muted: #afb0ab;
   --primary: #e6e1d7;
   --secondary: #b79562;
-  --accent: #b79562;
+  --accent: #c5a36e;
   --accent-soft: rgba(183, 149, 98, 0.1);
   --green: #789b91;
   --line: #34383a;
@@ -973,14 +974,6 @@ html[data-motion='off'] *::after {
 
 html[data-motion='off'] {
   scroll-behavior: auto !important;
-}
-
-html:is([data-motion='simple'], [data-motion='off']) .fuzzy-text canvas {
-  display: none;
-}
-
-html:is([data-motion='simple'], [data-motion='off']) .fuzzy-text .fuzzy-text__fallback {
-  opacity: 1;
 }
 
 html[data-motion='simple'] .ember-stage *,

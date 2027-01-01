@@ -1,6 +1,11 @@
 // A stylised projection in units of the apparent shadow radius. Draw each
 // half once and let the existing opaque event horizon occlude the rear.
-function expose(canvas: HTMLCanvasElement, front: boolean, scale: number) {
+export function expose(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  front: boolean,
+  scale: number,
+  light: HTMLCanvasElement | OffscreenCanvas,
+) {
   canvas.width = scale * 7;
   canvas.height = scale * 4;
   const ctx = canvas.getContext('2d');
@@ -89,7 +94,6 @@ function expose(canvas: HTMLCanvasElement, front: boolean, scale: number) {
     }
   }
   // Copying from a quarter-size exposure keeps the soft scattered light cheap.
-  const light = document.createElement('canvas');
   light.width = canvas.width / 4;
   light.height = canvas.height / 4;
   const small = light.getContext('2d');
@@ -102,15 +106,5 @@ function expose(canvas: HTMLCanvasElement, front: boolean, scale: number) {
       ctx.drawImage(light, 0, 0, canvas.width, canvas.height);
     }
     ctx.filter = 'none';
-  }
-}
-export function etchDisc() {
-  const scene = document.querySelector('.gravity-background .black-hole-scene');
-  if (!scene || scene.querySelector('.disc-etch')) return;
-  for (const front of [false, true]) {
-    const canvas = document.createElement('canvas');
-    canvas.className = 'disc-etch';
-    expose(canvas, front, innerWidth > 740 ? 176 : 128);
-    scene.querySelector(front ? '.depth-front' : '.depth-rear')?.append(canvas);
   }
 }

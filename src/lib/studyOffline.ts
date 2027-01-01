@@ -1,16 +1,20 @@
+import { whenWorkerReady } from './workerReady';
 import { mountOnPage } from './pageLifecycle';
 
 const SAVED = 'fluxian-saved-study-v1';
 
-function requestWorker(worker: ServiceWorker, type: string, href?: string, timeout = 120000) {
+function requestWorker(signal: AbortSignal, worker: ServiceWorker, type: string, href?: string, timeout = 120000) {
   return new Promise<boolean>((resolve) => {
     const channel = new MessageChannel();
     const finish = (ok: boolean) => {
       window.clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
       channel.port1.close();
       resolve(ok);
     };
-    const timer = window.setTimeout(() => finish(false), timeout);
+    const abort = () => finish(false);
+    const timer = window.setTimeout(abort, timeout);
+    signal.addEventListener('abort', abort, { once: true });
     channel.port1.onmessage = (event) => finish(event.data?.ok === true);
     try {
       worker.postMessage({ type, href }, [channel.port2]);
@@ -49,10 +53,10 @@ mountOnPage((signal) => {
   };
   query.addEventListener('input', filter, { signal });
 
-  const init = async () => {
-    const registration = await navigator.serviceWorker.ready;
+  const init = async (registration: ServiceWorkerRegistration) => {
     const worker = registration.active;
-    if (!worker || signal.aborted || !(await requestWorker(worker, 'FLUXIAN_OFFLINE_STATUS', undefined, 1500))) return;
+    if (!worker || signal.aborted || !(await requestWorker(signal, worker, 'FLUXIAN_OFFLINE_STATUS', undefined, 1500)))
+      return;
     if (signal.aborted) return;
     panel.hidden = false;
     const openFromHash = () => {
@@ -64,13 +68,16 @@ mountOnPage((signal) => {
     openFromHash();
     window.addEventListener('hashchange', openFromHash, { signal });
     let busy = false;
+    let revision = 0;
 
     const refresh = async () => {
+      const id = ++revision;
+      const stale = () => signal.aborted || id !== revision;
       const cache = await caches.open(SAVED);
       const keys = await cache.keys();
       const urls = new Set(keys.map((key) => key.url));
-      count.textContent = zh ? `已保存 ${keys.length} 份资料` : `${keys.length} saved files`;
-      list.replaceChildren();
+      if (stale()) return;
+      const rows = document.createDocumentFragment();
       let total = 0;
       let unknown = 0;
       for (const request of keys) {
@@ -83,6 +90,7 @@ mountOnPage((signal) => {
         link.textContent = decodeURIComponent(url.pathname.split('/').at(-1) ?? url.pathname);
         row.dataset.search = decodeURIComponent(url.pathname).normalize('NFKC').toLowerCase();
         const response = await cache.match(request);
+        if (stale()) return;
         const header = response?.headers.get('Content-Length');
         const encoding = response?.headers.get('Content-Encoding');
         const length = header && (!encoding || encoding === 'identity') ? Number(header) : NaN;
@@ -95,10 +103,12 @@ mountOnPage((signal) => {
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.textContent = zh ? '删除离线副本' : 'Remove offline copy';
-        remove.addEventListener('click', () => void change(url.href, false), { signal });
+        remove.dataset.remove = url.href;
         row.append(link, remove);
-        list.append(row);
+        rows.append(row);
       }
+      count.textContent = zh ? `已保存 ${keys.length} 份资料` : `${keys.length} saved files`;
+      list.replaceChildren(rows);
       usage.textContent = zh
         ? `文件标称容量 ${formatBytes(total)}${unknown ? `（另有 ${unknown} 份大小未知）` : ''}`
         : `Reported file size ${formatBytes(total)}${unknown ? ` (${unknown} unknown)` : ''}`;
@@ -114,12 +124,14 @@ mountOnPage((signal) => {
 
     const change = async (href: string, save: boolean) => {
       if (busy || signal.aborted) return;
+      ++revision;
       busy = true;
       buttons.forEach((button) => (button.disabled = true));
       panel.setAttribute('open', '');
       status.textContent = zh ? (save ? '正在保存…' : '正在删除…') : save ? 'Saving…' : 'Removing…';
       try {
-        const ok = await requestWorker(worker, save ? 'FLUXIAN_SAVE_STUDY' : 'FLUXIAN_REMOVE_STUDY', href);
+        const ok = await requestWorker(signal, worker, save ? 'FLUXIAN_SAVE_STUDY' : 'FLUXIAN_REMOVE_STUDY', href);
+        if (signal.aborted) return;
         status.textContent = ok
           ? zh
             ? save
@@ -133,9 +145,24 @@ mountOnPage((signal) => {
             : 'Could not complete. Check connection and storage, then retry.';
       } finally {
         busy = false;
-        await refresh();
+        if (!signal.aborted)
+          await refresh().catch(() => {
+            buttons.forEach((button) => (button.disabled = false));
+            status.textContent = zh
+              ? '无法读取离线列表，请刷新后重试。'
+              : 'Could not read offline files. Reload and try again.';
+          });
       }
     };
+
+    list.addEventListener(
+      'click',
+      (event) => {
+        const href = event.target instanceof HTMLButtonElement && event.target.dataset.remove;
+        if (href) void change(href, false);
+      },
+      { signal },
+    );
 
     for (const button of buttons) {
       button.addEventListener(
@@ -156,8 +183,11 @@ mountOnPage((signal) => {
     );
     await refresh();
   };
-  void init().catch(() => {
-    panel.hidden = true;
-    buttons.forEach((button) => (button.hidden = true));
+  whenWorkerReady(signal, (registration) => {
+    void init(registration).catch(() => {
+      if (signal.aborted) return;
+      panel.hidden = true;
+      buttons.forEach((button) => (button.hidden = true));
+    });
   });
 });

@@ -17,7 +17,13 @@ export function getStaticPaths() {
 const { collection } = Astro.props;
 const title = collection?.title ?? '川行';
 ---
-<SiliconEmbersLayout lang="zh" title={title + ' · FLUXIAN-LAB'} description="川行 · 摄影与旅行记录" canonicalPath={riverboundPath(collection?.slug)}>
+
+<SiliconEmbersLayout
+  lang="zh"
+  title={title + ' · FLUXIAN-LAB'}
+  description="川行 · 摄影与旅行记录"
+  canonicalPath={riverboundPath(collection?.slug)}
+>
   <article class="riverbound">
     <a class="return" href={collection ? riverboundPath() : '/'}>{collection ? '← 川行' : '← 主站'}</a>
     <header>
@@ -25,47 +31,124 @@ const title = collection?.title ?? '川行';
       <h1>{title}</h1>
       {collection && <time datetime={collection.date}>{collection.date}</time>}
     </header>
-    {collection ? (
-      <>
-        <div class="riverbound-prose prose" set:html={micromark(collection.body)} />
-        <div class="photo-sequence">
-          {collection.photos.map((photo, index) => (
-            <figure>
-              <a href={photo.src} data-media-viewer aria-label={photo.alt}>
-                <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
-              </a>
-              {photo.caption && <figcaption>{photo.caption}</figcaption>}
-            </figure>
+    {
+      collection ? (
+        <>
+          <div class="riverbound-prose prose" set:html={micromark(collection.body)} />
+          <div class="photo-sequence">
+            {collection.photos.map((photo, index) => (
+              <figure>
+                <a href={photo.src} data-media-viewer aria-label={photo.alt}>
+                  <img
+                    src={photo.src}
+                    width={photo.width}
+                    height={photo.height}
+                    alt={photo.alt}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                  />
+                </a>
+                {photo.caption && <figcaption>{photo.caption}</figcaption>}
+              </figure>
+            ))}
+          </div>
+          <p class="copyright">© FLUXIAN-LAB / 川行</p>
+        </>
+      ) : (
+        <div class="collection-list">
+          {riverbound.map((entry, index) => (
+            <a href={riverboundPath(entry.slug)}>
+              <img
+                src={entry.photos[0].src}
+                width={entry.photos[0].width}
+                height={entry.photos[0].height}
+                alt={entry.photos[0].alt}
+                loading={index === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+              />
+              <div class="collection-title">
+                <h2>{entry.title}</h2>
+                <time datetime={entry.date}>{entry.date}</time>
+              </div>
+            </a>
           ))}
         </div>
-        <p class="copyright">© FLUXIAN-LAB / 川行</p>
-      </>
-    ) : (
-      <div class="collection-list">
-        {riverbound.map((entry, index) => (
-          <a href={riverboundPath(entry.slug)}>
-            <img src={entry.photos[0].src} width={entry.photos[0].width} height={entry.photos[0].height} alt={entry.photos[0].alt} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
-            <div class="collection-title"><h2>{entry.title}</h2><time datetime={entry.date}>{entry.date}</time></div>
-          </a>
-        ))}
-      </div>
-    )}
+      )
+    }
   </article>
 </SiliconEmbersLayout>
 <style>
-  .riverbound { max-width: 1120px; margin-inline: auto; padding-block: 40px 64px; }
-  .return { color: var(--muted); font-size: var(--text-small); }
-  header { margin-block: 48px 32px; text-align: center; }
-  header h1 { font-size: clamp(2.2rem, 5vw, 4rem); font-weight: 500; margin: 8px 0; }
-  time, figcaption, .copyright { color: var(--muted); font-size: var(--text-small); }
-  .riverbound-prose { max-width: 720px; margin-inline: auto; line-height: 1.9; overflow-wrap: anywhere; }
-  .riverbound-prose:empty { display: none; }
-  .photo-sequence, .collection-list { display: grid; gap: clamp(28px, 6vw, 72px); }
-  .photo-sequence { margin-block: 40px; }
-  figure { margin: 0; }
-  img { display: block; width: auto; max-width: 100%; height: auto; max-height: 90vh; object-fit: contain; margin-inline: auto; }
-  figcaption { margin-top: 12px; text-align: center; }
-  .collection-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 16px; border-bottom: 1px solid var(--line); }
-  .collection-title h2 { font-size: clamp(1.2rem, 3vw, 1.8rem); font-weight: 500; }
-  .copyright { text-align: center; }
+  .riverbound {
+    max-width: 1120px;
+    margin-inline: auto;
+    padding-block: 40px 64px;
+  }
+  .return {
+    color: var(--muted);
+    font-size: var(--text-small);
+  }
+  header {
+    margin-block: 48px 32px;
+    text-align: center;
+  }
+  header h1 {
+    font-size: clamp(2.2rem, 5vw, 4rem);
+    font-weight: 500;
+    margin: 8px 0;
+  }
+  time,
+  figcaption,
+  .copyright {
+    color: var(--muted);
+    font-size: var(--text-small);
+  }
+  .riverbound-prose {
+    max-width: 720px;
+    margin-inline: auto;
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+  }
+  .riverbound-prose:empty {
+    display: none;
+  }
+  .photo-sequence,
+  .collection-list {
+    display: grid;
+    gap: clamp(28px, 6vw, 72px);
+  }
+  .photo-sequence {
+    margin-block: 40px;
+  }
+  figure {
+    margin: 0;
+  }
+  img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 90vh;
+    object-fit: contain;
+    margin-inline: auto;
+  }
+  figcaption {
+    margin-top: 12px;
+    text-align: center;
+  }
+  .collection-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .collection-title h2 {
+    font-size: clamp(1.2rem, 3vw, 1.8rem);
+    font-weight: 500;
+  }
+  .copyright {
+    text-align: center;
+  }
 </style>

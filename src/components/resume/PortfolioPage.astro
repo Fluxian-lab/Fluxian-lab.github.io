@@ -215,6 +215,7 @@ const description = detail?.summary ?? title;
 
   h1 {
     max-width: 28ch;
+    text-wrap: balance;
     margin: 0;
     font-size: var(--display-page-size);
     font-weight: 600;
@@ -294,10 +295,10 @@ const description = detail?.summary ?? title;
 
   @media (max-width: 720px) {
     .detail-study {
-      width: 28%;
+      width: 26%;
     }
     h1 {
-      text-wrap: pretty;
+      text-wrap: balance;
       font-size: clamp(1.65rem, 6.8vw, 2.3rem);
     }
     .portfolio-body {

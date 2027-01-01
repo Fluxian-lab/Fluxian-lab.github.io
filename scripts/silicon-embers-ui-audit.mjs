@@ -4,7 +4,6 @@ import path from 'node:path';
 const root = process.cwd();
 const astroRoots = ['src/components', 'src/pages'];
 const allowedSaControl = new Set([
-  'src/components/silicon-embers/ActionButton.astro',
   'src/components/silicon-embers/CopyButton.astro',
 ]);
 const shellContentComponents = [
@@ -59,7 +58,7 @@ for (const file of files) {
   const relative = rel(file);
   const source = fs.readFileSync(file, 'utf8');
   if (!allowedSaControl.has(relative) && /<[^>]+class(?::list)?=[^>]*\bsa-control\b/.test(source)) {
-    failures.push(`${relative}: use ActionButton or ActionLinks instead of writing sa-control directly`);
+    failures.push(`${relative}: use shared controls instead of writing sa-control directly`);
   }
 
   for (const selector of forbiddenLocalButtonSelectors) {
@@ -117,9 +116,6 @@ for (const marker of ["variant?: 'default' | 'contact'", "class:list={['sa-foote
 
 const homeCopySource = read('src/data/siliconEmbersHome.ts');
 const homeSource = read('src/components/SiliconAshesHome.astro');
-const manifestoSource = read('src/components/silicon-embers/BrandManifesto.astro');
-const heroSource = read('src/components/silicon-embers/EmberHero.astro');
-
 for (const removedHomeDependency of [
   'BrandManifesto',
   'WritingPreview',
@@ -160,36 +156,13 @@ const editorialComponents = [
 for (const [relative, className] of editorialComponents) {
   if (!read(relative).includes(className)) failures.push(`${relative}: missing editorial marker ${className}`);
 }
-if (heroSource.includes('hero-status') || heroSource.includes('field-note')) {
-  failures.push('EmberHero must omit decorative status and field metadata');
+// Check the homepage we actually ship, including its no-JS path.
+if (!homeSource.includes('<span class="wordmark">FLUXIAN-LAB</span>') ||
+    homeSource.includes('FuzzyText') || siteFrameSource.includes('BrandLoader')) {
+  failures.push('The wordmark must be visible as text at first paint without an overlay');
 }
-for (const forbiddenHeroPattern of ['ActionButton', 'hero-actions', 'scroll-cue']) {
-  if (heroSource.includes(forbiddenHeroPattern)) failures.push(`EmberHero still includes ${forbiddenHeroPattern}`);
-}
-for (const requiredHeroMarker of ['hero-primary', 'hero-secondary']) {
-  if (!heroSource.includes(requiredHeroMarker)) failures.push(`EmberHero is missing ${requiredHeroMarker}`);
-}
-if (heroSource.includes('hero-record') || heroSource.includes('record-state')) {
-  failures.push('EmberHero must remove the multi-column observation record');
-}
-if (!/font-size:\s*clamp\([^;]+5\.2rem\)/.test(heroSource)) {
-  failures.push('Hero display text must cap at 5.2rem');
-}
-for (const [relative, marker] of [
-  ['src/components/silicon-embers/BrandManifesto.astro', 'principle-trace'],
-  ['src/components/silicon-embers/MethodStrip.astro', 'method-track'],
-  ['src/components/silicon-embers/SignalLinksSection.astro', 'resource-record'],
-]) {
-  if (!read(relative).includes(marker)) failures.push(`${relative}: missing precision marker ${marker}`);
-}
-for (const forbidden of ['7.4rem', '6.3rem']) {
-  if (
-    [manifestoSource].some((source) =>
-      source.includes(forbidden),
-    )
-  ) {
-    failures.push(`Poster-scale section cap ${forbidden} must be removed`);
-  }
+for (const marker of ['<OrbitView ', '<SectionDial ', '<SidebarContact ', '<BrandMotto ']) {
+  if (!homeSource.includes(marker)) failures.push('Missing home element: ' + marker);
 }
 for (const [relative, marker] of [
   ['src/components/silicon-embers/BrandNav.astro', 'archive-index'],
@@ -214,10 +187,6 @@ if (navBlocks.length !== expectedNavLabels.length) {
   });
 }
 
-const actionButtonSource = read('src/components/silicon-embers/ActionButton.astro');
-if (!/type ButtonVariant = 'default' \| 'primary' \| 'text';/.test(actionButtonSource)) {
-  failures.push('ActionButton variants must be exactly default/primary/text');
-}
 for (const file of files) {
   const source = fs.readFileSync(file, 'utf8');
   if (/variant=(?:"|')?(?:quiet|secondary)/.test(source)) {
@@ -254,9 +223,8 @@ for (const route of routes.filter((entry) => entry.domain === 'compatibility')) 
 
 const sharedControlCss = read('src/styles/silicon-embers.css');
 const gravityCss = read('src/styles/gravity.css');
-const emberHeroSource = read('src/components/silicon-embers/EmberHero.astro');
 if (!/\.sa-shell \.sa-control\s*\{/.test(sharedControlCss) || !/\.sa-control:focus-visible/.test(sharedControlCss)) {
-  failures.push('ActionButton and CopyButton must share themed control and visible focus styles');
+  failures.push('CopyButton must use themed control and visible focus styles');
 }
 if (/circle at 72% 48%/.test(sharedControlCss)) {
   failures.push('light theme black-hole wash must follow the centered gravity variables');
@@ -271,9 +239,6 @@ for (const token of ['--amber:', '--rust:', '--steel:']) {
 }
 if (/#(?:fff|ffffff)\b/i.test(sharedControlCss)) {
   failures.push('Brand shell must use bone white instead of pure white');
-}
-for (const marker of ['.ember-hero::after', 'var(--steel)', 'var(--rust)', 'carbon-reflection']) {
-  if (!emberHeroSource.includes(marker)) failures.push(`Ember hero material system is missing ${marker}`);
 }
 if (sharedControlCss.includes('visibility: hidden !important')) {
   failures.push('Light mode must translate the gravity field instead of hiding it');

@@ -23,13 +23,17 @@
     "qa:writer": "node scripts/writer-qa.mjs",
     "qa:pwa": "node scripts/pwa-qa.mjs",
     "qa:accessibility": "node scripts/accessibility-qa.mjs",
+    "qa:reliability": "node scripts/qa-reliability.mjs",
+    "qa:surfaces": "node scripts/qa-surfaces.mjs",
+    "qa:interactions": "node scripts/qa-interactions.mjs",
+    "qa:lab": "node scripts/lab-mobile-qa.mjs",
     "qa:visual": "node scripts/visual-qa.mjs",
     "qa:silicon-embers-ui": "node scripts/silicon-embers-ui-audit.mjs",
     "qa:perf-security": "node scripts/perf-security-qa.mjs",
     "blog:new": "node scripts/write-blog-post.mjs",
     "write:enable": "node scripts/write-route.mjs enable",
     "write:disable": "node scripts/write-route.mjs disable",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run qa:route-contract && npm run qa:data-contract && npm run qa:course-content:release && npm run qa:course-routes && npm run qa:style && npm run qa:content && npm run qa:writer && npm run qa:pwa && npm run qa:routes && npm run qa:accessibility && npm run qa:visual && npm run qa:silicon-embers-ui && npm run qa:perf-security",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run qa:route-contract && npm run qa:data-contract && npm run qa:course-content:release && npm run qa:course-routes && npm run qa:style && npm run qa:content && npm run qa:writer && npm run qa:pwa && npm run qa:routes && npm run qa:accessibility && npm run qa:visual && npm run qa:silicon-embers-ui && npm run qa:perf-security && npm run qa:practice && npm run qa:interactions && npm run qa:reliability && npm run qa:lab",
     "release": "npm run check",
     "typecheck": "astro check",
     "check:fast": "npm run format:check && npm run lint && npm run typecheck && npm run build",
@@ -44,8 +48,7 @@
     "@fontsource-variable/noto-serif-sc": "5.2.10",
     "@fontsource-variable/source-serif-4": "5.2.4",
     "astro": "^6.0.0",
-    "micromark": "4.0.2",
-    "ogl": "^1.0.11"
+    "micromark": "4.0.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.9",
